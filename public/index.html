@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A Soft Place to Land</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400&family=DM+Sans:ital,wght@0,400;0,500;0,600&family=Fraunces:ital,wght@0,400;0,500;1,400&family=Merriweather:ital,wght@0,400;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="features.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>A Soft Place to Land</h1>
+        <p class="tagline">days in bloom</p>
+      </div>
+      <nav class="view-tabs" aria-label="Diary pages">
+        <button class="tab-btn active" data-view="daybook" type="button">The Daybook</button>
+        <button class="tab-btn" data-view="pages" type="button">life, sometimes</button>
+
+        <div class="rooms">
+          <button id="roomsBtn" class="tab-btn rooms-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="roomsMenu">
+            Little Rooms <span class="rooms-caret" aria-hidden="true">▾</span>
+          </button>
+          <div id="roomsMenu" class="rooms-menu" role="menu" aria-label="Little Rooms" hidden>
+            <button class="rooms-item" role="menuitem" type="button" data-view="garden">
+              <img class="rooms-art" src="art/tulip.png" alt="Watercolour tulip" />
+              <span>Garden of Days</span>
+            </button>
+            <button class="rooms-item" role="menuitem" type="button" data-view="jar">
+              <img class="rooms-art" src="art/jar.png" alt="Watercolour jar of letters" />
+              <span>The Memory Jar</span>
+            </button>
+            <button class="rooms-item" role="menuitem" type="button" data-view="weather">
+              <img class="rooms-art" src="art/weather.png" alt="Watercolour sun behind a cloud" />
+              <span>The Weather Within</span>
+            </button>
+            <button class="rooms-item" role="menuitem" type="button" data-view="passport">
+              <img class="rooms-art" src="art/postcard.png" alt="Watercolour postcard with a tulip stamp" />
+              <span>Passport of Elsewheres</span>
+            </button>
+            <button class="rooms-item" role="menuitem" type="button" data-view="letters">
+              <img class="rooms-art" src="art/envelope.png" alt="Watercolour envelope with a wax seal" />
+              <span>Letters to Future Me</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <div class="workspace">
+      <!-- Left: section switcher, search and list -->
+      <aside id="sidebar" class="sidebar panel">
+        <h2 id="sidebarTitle" class="sidebar-title">The Daybook</h2>
+        <p id="sidebarSub" class="sidebar-sub">life, sometimes</p>
+
+        <div id="sectionTabs" class="section-tabs" hidden>
+          <button class="section-btn" data-section="musings" type="button">Musings</button>
+          <button class="section-btn" data-section="faith" type="button">The Faith</button>
+          <button class="section-btn" data-section="detours" type="button">The Darling Detours</button>
+          <button class="section-btn" data-section="forecasts" type="button">Little Emotional Forecasts</button>
+        </div>
+
+        <div class="search-wrap">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input id="search" type="search" placeholder="Search The Daybook…" autocomplete="off" />
+        </div>
+
+        <div class="list-meta">
+          <span id="count">0 entries</span>
+          <button id="newBtn" class="btn btn-lime btn-small" type="button">+ New entry</button>
+        </div>
+
+        <ul id="entryList" class="entry-list" aria-live="polite"></ul>
+      </aside>
+
+      <!-- Right: editor -->
+      <main id="editor" class="editor panel">
+        <div class="editor-top">
+          <span id="dateLabel" class="date-label">New entry</span>
+          <span id="status" class="status" role="status"></span>
+        </div>
+
+        <!-- The Daybook -->
+        <section id="daybookEditor">
+          <label class="field-label" for="title">Title</label>
+          <input id="title" class="title-input" type="text" maxlength="200" placeholder="Give this day a name…" />
+
+          <div class="meta-row">
+            <div class="meta-block">
+              <span class="field-label">Today's weather</span>
+              <div id="moodRow" class="mood-row">
+                <button type="button" class="mood-chip" data-mood="sun">☀️ Sun-Kissed</button>
+                <button type="button" class="mood-chip" data-mood="cloud">☁️ Softly Clouded</button>
+                <button type="button" class="mood-chip" data-mood="rain">🌧️ Rain-Kissed</button>
+                <button type="button" class="mood-chip" data-mood="tempest">⛈️ Little Tempest</button>
+                <button type="button" class="mood-chip" data-mood="bloom">🌸 In Bloom</button>
+              </div>
+            </div>
+            <div class="meta-block">
+              <label class="field-label" for="place">Place (earns a passport stamp)</label>
+              <input id="place" class="place-input" type="text" maxlength="100" placeholder="e.g. Lisbon, Portugal" />
+            </div>
+          </div>
+
+          <label class="field-label diary-label" for="body">Dear diary…</label>
+          <textarea id="body" class="body-input" placeholder="What happened today? What made you smile?"></textarea>
+
+          <div class="prompt-row">
+            <label class="field-label" for="thoughts">Inner Monologues</label>
+            <button id="promptBtn" class="btn btn-lime btn-small" type="button">A Penny for Your Thoughts?</button>
+          </div>
+          <p id="promptText" class="prompt-text" hidden></p>
+          <textarea id="thoughts" class="body-input thoughts-input" placeholder="The thoughts you keep circling back to…"></textarea>
+
+          <div class="sticker-bar">
+            <span class="field-label">Stickers</span>
+            <div id="stickerPick" class="sticker-pick">
+              <button type="button" class="sticker-btn" data-sticker="flower" title="Flower">🌸</button>
+              <button type="button" class="sticker-btn" data-sticker="bow" title="Bow">🎀</button>
+              <button type="button" class="sticker-btn" data-sticker="star" title="Star">⭐</button>
+              <button type="button" class="sticker-btn" data-sticker="stamp" title="Postage stamp">📮</button>
+              <button type="button" class="sticker-btn" data-sticker="strawberry" title="Strawberry">🍓</button>
+              <button type="button" class="sticker-btn" data-sticker="daisy" title="Daisy">🌼</button>
+            </div>
+            <div id="stickerRow" class="sticker-row" title="Click a sticker to remove it"></div>
+          </div>
+
+          <div class="keepsake">
+            <h3 class="keepsake-title">The Keepsake Collection</h3>
+            <textarea id="memories" class="body-input" aria-label="The Keepsake Collection" placeholder="A memory worth keeping…"></textarea>
+
+            <div class="photos-head">
+              <span class="field-label">Visual Ephemera</span>
+              <label class="btn btn-orange btn-small file-btn">
+                Add photos
+                <input id="photoInput" type="file" accept="image/*" multiple hidden />
+              </label>
+            </div>
+            <div id="photoGrid" class="photo-grid"></div>
+          </div>
+        </section>
+
+        <!-- Other Pages -->
+        <section id="pagesEditor" hidden>
+          <label class="field-label" for="pageHeading">Title</label>
+          <input id="pageHeading" class="title-input" type="text" maxlength="200" placeholder="Give this one a name…" />
+
+          <label class="field-label" for="pageBody">Write it down…</label>
+          <textarea id="pageBody" class="body-input"></textarea>
+        </section>
+
+        <div class="actions">
+          <button id="favBtn" class="btn btn-ghost" type="button">♡ Favorite</button>
+          <button id="deleteBtn" class="btn btn-ghost" type="button" hidden>Delete</button>
+          <button id="saveBtn" class="btn btn-red" type="button">Save, Into the Archives</button>
+        </div>
+        <p class="hint">Tip: press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>S</kbd> to save quickly.</p>
+      </main>
+
+      <!-- Feature pages share this full-width panel -->
+      <section id="stage" class="stage panel" hidden>
+        <!-- Garden of Days -->
+        <div class="stage-view" data-stage="garden" hidden>
+          <header class="stage-head">
+            <h2>Garden of Days</h2>
+            <p>Every day you journal, a little flower blooms. Click one to revisit that day.</p>
+          </header>
+          <div class="month-nav">
+            <button id="gardenPrev" class="btn btn-lime btn-small" type="button">‹</button>
+            <span id="gardenMonth" class="month-label"></span>
+            <button id="gardenNext" class="btn btn-lime btn-small" type="button">›</button>
+          </div>
+          <div id="gardenGrid" class="cal-grid"></div>
+          <p id="gardenNote" class="note"></p>
+        </div>
+
+        <!-- Memory Jar -->
+        <div class="stage-view" data-stage="jar" hidden>
+          <header class="stage-head">
+            <h2>The Memory Jar</h2>
+            <p>Pull out a little letter from your past self.</p>
+          </header>
+          <div class="jar-wrap">
+            <div class="jar" aria-hidden="true">🫙</div>
+            <button id="jarBtn" class="btn btn-orange" type="button">A Little Something from the Past</button>
+            <div id="jarCard" class="memory-card" hidden></div>
+          </div>
+          <div class="otd-wrap">
+            <h3 class="detail-title">On This Day</h3>
+            <div id="onThisDay" class="otd"></div>
+          </div>
+        </div>
+
+        <!-- Weather Within -->
+        <div class="stage-view" data-stage="weather" hidden>
+          <header class="stage-head">
+            <h2>The Weather Within</h2>
+            <p>a little forecast of the heart ♡ Each day shows the weather you picked.</p>
+          </header>
+          <div class="month-nav">
+            <button id="weatherPrev" class="btn btn-lime btn-small" type="button">‹</button>
+            <span id="weatherMonth" class="month-label"></span>
+            <button id="weatherNext" class="btn btn-lime btn-small" type="button">›</button>
+          </div>
+          <div id="weatherGrid" class="cal-grid"></div>
+          <div id="weatherSummary" class="mood-summary"></div>
+        </div>
+
+        <!-- Passport of Elsewheres -->
+        <div class="stage-view" data-stage="passport" hidden>
+          <header class="stage-head">
+            <h2>The Passport of Elsewheres</h2>
+            <p>Each place you write about earns a stamp. Click one to see its memories.</p>
+          </header>
+          <div id="stamps" class="stamps"></div>
+          <div id="stampDetail" class="stamp-detail"></div>
+        </div>
+
+        <!-- Letters to Future Me -->
+        <div class="stage-view" data-stage="letters" hidden>
+          <header class="stage-head">
+            <h2>Letters to Future Me</h2>
+            <p>Write a letter, seal it, and choose when it opens. Until then, it stays closed.</p>
+          </header>
+          <div class="letter-form">
+            <label class="field-label" for="letterBody">Dear future me…</label>
+            <textarea id="letterBody" class="body-input letter-body" placeholder="Hello from today…"></textarea>
+            <div class="letter-form-row">
+              <label class="field-label" for="letterDate">Opens on</label>
+              <input id="letterDate" type="date" class="date-input" />
+              <button id="sealBtn" class="btn btn-red" type="button">Seal the letter</button>
+            </div>
+          </div>
+          <div id="letterList" class="letter-list"></div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="sign-off">Thanks :)</footer>
+  </div>
+
+  <button
+    id="butterflyVisitor"
+    class="butterfly-visitor"
+    type="button"
+    aria-label="Reveal a little note"
+  >
+    <svg viewBox="0 0 100 80" aria-hidden="true">
+      <g class="wing wing-left">
+        <path
+          d="M49 37 C32 9 8 10 11 32
+             C13 48 32 49 49 40 Z"
+          fill="#F4D986"
+          stroke="#80516C"
+          stroke-width="2"
+        />
+        <path
+          d="M49 42 C27 38 18 59 29 68
+             C41 78 49 57 49 43 Z"
+          fill="#FBEBB5"
+          stroke="#80516C"
+          stroke-width="2"
+        />
+      </g>
+
+      <g class="wing wing-right">
+        <path
+          d="M51 37 C68 9 92 10 89 32
+             C87 48 68 49 51 40 Z"
+          fill="#F4D986"
+          stroke="#80516C"
+          stroke-width="2"
+        />
+        <path
+          d="M51 42 C73 38 82 59 71 68
+             C59 78 51 57 51 43 Z"
+          fill="#FBEBB5"
+          stroke="#80516C"
+          stroke-width="2"
+        />
+      </g>
+
+      <path
+        d="M50 36 L50 57"
+        stroke="#456957"
+        stroke-width="4"
+        stroke-linecap="round"
+      />
+
+      <path
+        d="M49 36 Q42 23 38 27
+           M51 36 Q58 23 62 27"
+        fill="none"
+        stroke="#456957"
+        stroke-width="2"
+      />
+    </svg>
+  </button>
+
+  <div
+    id="butterflyMessage"
+    class="butterfly-message"
+    role="status"
+    hidden
+  ></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
