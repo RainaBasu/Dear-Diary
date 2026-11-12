@@ -760,6 +760,93 @@
   }
 }
 
+/* ---------- Sankalpa: daily intentions ---------- */
+.rooms-sketch {
+  fill: none;
+  stroke: var(--plum-deep);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.intention-card {
+  background: #fff;
+  border: 1px solid rgba(128, 81, 108, 0.24);
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 22px;
+  box-shadow: 0 12px 32px rgba(72, 51, 63, 0.08);
+}
+
+.intention-date {
+  margin: 0 0 6px;
+  font-family: 'Fraunces', Georgia, serif;
+  font-style: italic;
+  color: var(--forest-deep);
+}
+
+.intention-input {
+  min-height: 110px;
+}
+
+.intention-heading {
+  margin: 0 0 10px;
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 500;
+  font-size: 1.2rem;
+  color: var(--plum-deep);
+}
+
+.intention-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.intention-item {
+  background: #fff;
+  border: 1px solid rgba(128, 81, 108, 0.18);
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+
+.intention-item.is-today {
+  border-color: var(--mauve-dust);
+}
+
+.intention-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.intention-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.intention-head .intention-actions {
+  margin-top: 0;
+}
+
+.intention-day {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--forest-deep);
+}
+
+.intention-text {
+  margin: 4px 0 0;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
 /* ---------- Butterfly visitor ---------- */
 /* Arrives after a while of writing, rests with soft wings, then flies off. */
 
@@ -884,5 +971,368 @@
   .wing-left,
   .wing-right {
     animation: none;
+  }
+}
+
+/* ---------- Marginalia: notes beside a saved entry or page ---------- */
+.marginalia {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px 28px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.marginalia-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.marginalia-kicker {
+  margin: 0;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.marginalia-head h2 {
+  margin: 2px 0 0;
+  font-weight: 400;
+  font-size: 1.6rem;
+}
+
+.marginalia-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 22px;
+  min-height: 0;
+}
+
+.marginalia-page {
+  margin: 0;
+  padding: 22px 24px;
+  max-height: 70vh;
+  overflow-y: auto;
+  background: #fffdf8;
+  border: 1px solid rgba(128, 81, 108, 0.2);
+  border-radius: 12px;
+}
+
+.marginalia-title {
+  margin: 4px 0 10px;
+  font-weight: 400;
+  font-size: 1.35rem;
+}
+
+.marginalia-label {
+  margin: 16px 0 4px;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.marginalia-text {
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+
+.marginalia-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.marginalia-subhead {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.note-card {
+  padding: 12px 14px;
+  border-left: 3px solid var(--mauve-dust);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.note-meta {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.note-text {
+  margin-top: 6px;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.note-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.note-empty {
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+.note-compose {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.marginalia .note-input {
+  min-height: 110px;
+}
+
+.note-form-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.note-form-actions .hint {
+  margin: 0;
+}
+
+.note-form-actions .hint.error {
+  color: #a4493a;
+}
+
+@media (max-width: 900px) {
+  .marginalia-grid {
+    grid-template-columns: 1fr;
+  }
+  .marginalia-page {
+    max-height: none;
+  }
+}
+
+/* ---------- Little Rooms: Collections group ---------- */
+.rooms-divider {
+  height: 1px;
+  margin: 8px 6px;
+  background: rgba(128, 81, 108, 0.22);
+}
+
+.rooms-group {
+  margin: 4px 10px 2px;
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+/* ---------- Shared filter row ---------- */
+.parlour-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 18px;
+  margin: 4px 0 18px;
+}
+
+.parlour-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.parlour-field select {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(128, 81, 108, 0.3);
+  background: #fffdf8;
+  color: var(--ink);
+  font: inherit;
+}
+
+.parlour-count {
+  margin: 0 0 0 auto;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+/* ---------- The Polaroid Parlour ---------- */
+.parlour-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 22px;
+}
+
+.polaroid {
+  perspective: 1000px;
+  min-height: 340px;
+}
+
+.polaroid-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 340px;
+  transform-style: preserve-3d;
+  transition: transform 520ms ease;
+}
+
+.polaroid.is-flipped .polaroid-inner {
+  transform: rotateY(180deg);
+}
+
+.polaroid-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 12px 14px;
+  background: #fffdf8;
+  border-radius: 4px;
+  box-shadow: 0 8px 18px rgba(93, 60, 78, 0.14);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.polaroid-back {
+  transform: rotateY(180deg);
+}
+
+.polaroid-photo {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 2px;
+  background: #f3ece9;
+}
+
+.polaroid-front .polaroid-turn {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+.polaroid-caption {
+  flex: 1;
+  margin: 0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-y: auto;
+}
+
+.polaroid-meta {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.polaroid-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.polaroid-caption-input {
+  min-height: 70px;
+}
+
+.parlour-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.parlour-pager .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Dearly Kept ---------- */
+.kept-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.kept-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: #fffdf8;
+  border: 1px solid rgba(128, 81, 108, 0.22);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.kept-card:hover,
+.kept-card:focus-visible {
+  transform: translateY(-2px);
+}
+
+.kept-kind {
+  font-size: 0.74rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.kept-title {
+  margin: 0;
+  font-weight: 400;
+  font-size: 1.15rem;
+}
+
+.kept-meta {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.kept-excerpt {
+  margin: 0;
+  line-height: 1.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .polaroid-inner,
+  .kept-card {
+    transition: none;
   }
 }

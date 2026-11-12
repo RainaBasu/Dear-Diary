@@ -46,6 +46,20 @@
               <img class="rooms-art" src="art/envelope.png" alt="Watercolour envelope with a wax seal" />
               <span>Letters to Future Me</span>
             </button>
+            <button class="rooms-item" role="menuitem" type="button" data-view="sankalpa">
+              <img class="rooms-art" src="art/sankalpa.png" alt="Watercolour sprout and intention scroll" />
+              <span>Sankalpa</span>
+            </button>
+            <div class="rooms-divider" role="separator"></div>
+            <p class="rooms-group" aria-hidden="true">Collections</p>
+            <button class="rooms-item" role="menuitem" type="button" data-view="polaroids">
+              <img class="rooms-art" src="art/polaroid.png" alt="Watercolour polaroid camera" />
+              <span>The Polaroid Parlour</span>
+            </button>
+            <button class="rooms-item" role="menuitem" type="button" data-view="dearly">
+              <img class="rooms-art" src="art/dearly-kept.png" alt="Watercolour green book" />
+              <span>Dearly Kept</span>
+            </button>
           </div>
         </div>
       </nav>
@@ -154,12 +168,39 @@
         </section>
 
         <div class="actions">
+          <button id="noteBtn" class="btn btn-ghost" type="button" aria-controls="marginalia" aria-expanded="false" disabled>Marginalia</button>
           <button id="favBtn" class="btn btn-ghost" type="button">♡ Favorite</button>
           <button id="deleteBtn" class="btn btn-ghost" type="button" hidden>Delete</button>
           <button id="saveBtn" class="btn btn-red" type="button">Save, Into the Archives</button>
         </div>
         <p class="hint">Tip: press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>S</kbd> to save quickly.</p>
       </main>
+
+      <!-- Marginalia: the saved original on the left, notes on the right. Takes the editor's place. -->
+      <section id="marginalia" class="marginalia panel" aria-labelledby="marginaliaHeading" hidden>
+        <header class="marginalia-head">
+          <div>
+            <p class="marginalia-kicker">Marginalia</p>
+            <h2 id="marginaliaHeading">Notes beside this page</h2>
+          </div>
+          <button id="noteBack" class="btn btn-ghost" type="button">← Back to the page</button>
+        </header>
+        <div class="marginalia-grid">
+          <article id="marginaliaPage" class="marginalia-page" aria-label="Saved original, read only"></article>
+          <div class="marginalia-notes">
+            <h3 class="marginalia-subhead">Notes</h3>
+            <ul id="noteList" class="note-list"></ul>
+            <div class="note-compose">
+              <label class="marginalia-subhead" for="noteInput">Add a note</label>
+              <textarea id="noteInput" class="body-input note-input" maxlength="5000" rows="4" placeholder="What did you notice in the margin?"></textarea>
+              <div class="note-form-actions">
+                <button id="noteAdd" class="btn btn-red" type="button">Add note</button>
+                <p id="noteHint" class="hint" role="status"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <!-- Feature pages share this full-width panel -->
       <section id="stage" class="stage panel" hidden>
@@ -236,6 +277,69 @@
             </div>
           </div>
           <div id="letterList" class="letter-list"></div>
+        </div>
+
+        <!-- Sankalpa -->
+        <div class="stage-view" data-stage="sankalpa" hidden>
+          <header class="stage-head">
+            <h2>Sankalpa</h2>
+            <p>A daily intention: one gentle resolve to carry through the day.</p>
+          </header>
+          <div class="intention-card">
+            <p id="intentionDate" class="intention-date"></p>
+            <label class="field-label" for="intentionInput">Today I intend to…</label>
+            <textarea id="intentionInput" class="body-input intention-input" maxlength="2000" placeholder="Be patient with myself, call my sister, take a slow walk…"></textarea>
+            <div class="letter-form-row">
+              <button id="intentionSave" class="btn btn-red" type="button">Save intention</button>
+            </div>
+          </div>
+          <h3 class="intention-heading">Your intentions</h3>
+          <ul id="intentionList" class="intention-list"></ul>
+        </div>
+        <!-- The Polaroid Parlour -->
+        <div class="stage-view" data-stage="polaroids" hidden>
+          <header class="stage-head">
+            <h2>The Polaroid Parlour</h2>
+            <p>Every photo you have kept, pinned up in one place. Turn a print over to read its caption, or open the memory it came from.</p>
+          </header>
+          <div class="parlour-tools">
+            <label class="parlour-field">Sort
+              <select id="parlourSort">
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+              </select>
+            </label>
+            <label class="parlour-field">Year <select id="parlourYear"></select></label>
+            <label class="parlour-field">Month <select id="parlourMonth"></select></label>
+            <label class="parlour-field">Place <select id="parlourPlace"></select></label>
+            <p id="parlourCount" class="parlour-count" aria-live="polite"></p>
+          </div>
+          <p id="parlourEmpty" class="note" hidden></p>
+          <ul id="parlourGrid" class="parlour-grid"></ul>
+          <nav class="parlour-pager" aria-label="Photo pages">
+            <button id="parlourPrev" class="btn btn-ghost" type="button">← Previous</button>
+            <span id="parlourPage" class="parlour-count"></span>
+            <button id="parlourNext" class="btn btn-ghost" type="button">Next →</button>
+          </nav>
+        </div>
+
+        <!-- Dearly Kept -->
+        <div class="stage-view" data-stage="dearly" hidden>
+          <header class="stage-head">
+            <h2>Dearly Kept</h2>
+            <p>Everything you have favourited, from every room, gathered in one place. Click a keepsake to open it where it lives.</p>
+          </header>
+          <div class="parlour-tools">
+            <label class="parlour-field">Sort
+              <select id="keptSort">
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="section">By section</option>
+              </select>
+            </label>
+            <p id="keptCount" class="parlour-count" aria-live="polite"></p>
+          </div>
+          <ul id="keptList" class="kept-list"></ul>
         </div>
       </section>
     </div>

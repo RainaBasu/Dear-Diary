@@ -46,6 +46,22 @@ CREATE TABLE IF NOT EXISTS letters (
   created_at  TEXT NOT NULL,
   unlock_on   TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS intentions (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  day         TEXT NOT NULL UNIQUE,
+  text        TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS annotations (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  source_type  TEXT NOT NULL CHECK (source_type IN ('entry', 'page')),
+  source_id    INTEGER NOT NULL,
+  text         TEXT NOT NULL,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_annotations_source ON annotations(source_type, source_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_entries_created ON entries(created_at);
 CREATE INDEX IF NOT EXISTS idx_photos_entry ON photos(entry_id);
 CREATE INDEX IF NOT EXISTS idx_pages_section ON pages(section, created_at);
@@ -61,6 +77,9 @@ const ADDED_COLUMNS = [
   { table: 'entries', column: 'place', definition: "TEXT NOT NULL DEFAULT ''" },
   { table: 'entries', column: 'favorite', definition: 'INTEGER NOT NULL DEFAULT 0' },
   { table: 'entries', column: 'stickers', definition: "TEXT NOT NULL DEFAULT '[]'" },
+  { table: 'pages', column: 'favorite', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'intentions', column: 'favorite', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'photos', column: 'caption', definition: "TEXT NOT NULL DEFAULT ''" },
 ];
 
 let db; // SQLite database handle, opened in start()
@@ -135,7 +154,12 @@ function cleanPhotos(input) {
     if (!p || typeof p.dataUrl !== 'string' || !p.dataUrl.startsWith('data:image/')) {
       throw badRequest('Each photo must be an image');
     }
-    return { _id: p._id, name: String(p.name || 'photo').slice(0, 255), dataUrl: p.dataUrl };
+    return {
+      _id: p._id,
+      name: String(p.name || 'photo').slice(0, 255),
+      dataUrl: p.dataUrl,
+      caption: String(p.caption || '').slice(0, 500),
+    };
   });
 }
 
@@ -230,9 +254,9 @@ function getEntry(id) {
   const row = get('SELECT * FROM entries WHERE id = ?', [id]);
   if (!row) return null;
   const photos = all(
-    'SELECT id, name, data_url FROM photos WHERE entry_id = ? ORDER BY position, id',
+    'SELECT id, name, data_url, caption FROM photos WHERE entry_id = ? ORDER BY position, id',
     [id]
-  ).map((p) => ({ _id: p.id, name: p.name, dataUrl: p.data_url }));
+  ).map((p) => ({ _id: p.id, name: p.name, dataUrl: p.data_url, caption: p.caption || '' }));
   return { ...toEntry(row), photos };
 }
 
@@ -253,11 +277,12 @@ function syncPhotos(entryId, photos) {
   photos.forEach((p, position) => {
     const id = Number(p._id);
     if (Number.isInteger(id) && existingIds.includes(id)) {
+      // Captions are changed only through /api/photos/:id, so a stale editor copy cannot undo them.
       run('UPDATE photos SET position = ? WHERE id = ?', [position, id]);
     } else {
       run(
-        'INSERT INTO photos (entry_id, name, data_url, position) VALUES (?, ?, ?, ?)',
-        [entryId, p.name, p.dataUrl, position]
+        'INSERT INTO photos (entry_id, name, data_url, caption, position) VALUES (?, ?, ?, ?, ?)',
+        [entryId, p.name, p.dataUrl, p.caption || '', position]
       );
     }
   });
@@ -273,7 +298,11 @@ function cleanPageFields(payload) {
   const title = String(payload.title || '').trim();
   if (!title) throw badRequest('Please give this page a title');
   if (title.length > 200) throw badRequest('Titles can be at most 200 characters');
-  return { title, body: payload.body === undefined ? undefined : String(payload.body) };
+  return {
+    title,
+    body: payload.body === undefined ? undefined : String(payload.body),
+    favorite: payload.favorite === undefined ? undefined : Boolean(payload.favorite),
+  };
 }
 
 function toPage(row) {
@@ -282,6 +311,7 @@ function toPage(row) {
     section: row.section,
     title: row.title,
     body: row.body,
+    favorite: Boolean(row.favorite),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -433,6 +463,7 @@ app.delete('/api/entries/:id', (req, res) => {
 
     inTransaction(() => {
       run('DELETE FROM photos WHERE entry_id = ?', [id]);
+      run("DELETE FROM annotations WHERE source_type = 'entry' AND source_id = ?", [id]);
       run('DELETE FROM entries WHERE id = ?', [id]);
     });
 
@@ -474,8 +505,8 @@ app.post('/api/pages', (req, res) => {
 
     const id = inTransaction(() => {
       run(
-        'INSERT INTO pages (section, title, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-        [section, fields.title, fields.body || '', now, now]
+        'INSERT INTO pages (section, title, body, favorite, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [section, fields.title, fields.body || '', fields.favorite ? 1 : 0, now, now]
       );
       return get('SELECT last_insert_rowid() AS id').id;
     });
@@ -496,8 +527,8 @@ app.put('/api/pages/:id', (req, res) => {
 
     inTransaction(() => {
       run(
-        'UPDATE pages SET title = ?, body = COALESCE(?, body), updated_at = ? WHERE id = ?',
-        [fields.title, fields.body ?? null, now, id]
+        'UPDATE pages SET title = ?, body = COALESCE(?, body), favorite = COALESCE(?, favorite), updated_at = ? WHERE id = ?',
+        [fields.title, fields.body ?? null, fields.favorite === undefined ? null : (fields.favorite ? 1 : 0), now, id]
       );
     });
 
@@ -513,6 +544,7 @@ app.delete('/api/pages/:id', (req, res) => {
     if (!id || !pageExists(id)) return notFound(res, 'Page not found');
 
     inTransaction(() => {
+      run("DELETE FROM annotations WHERE source_type = 'page' AND source_id = ?", [id]);
       run('DELETE FROM pages WHERE id = ?', [id]);
     });
 
@@ -553,6 +585,297 @@ app.post('/api/letters', (req, res) => {
     });
 
     res.status(201).json(toLetter(get('SELECT * FROM letters WHERE id = ?', [id]), dateKey()));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// ----- Sankalpa: daily intentions (one per local date) -----
+
+function toIntention(row) {
+  return {
+    day: row.day,
+    text: row.text,
+    favorite: Boolean(row.favorite),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+app.get('/api/intentions', (_req, res) => {
+  try {
+    res.json(all('SELECT * FROM intentions ORDER BY day DESC').map(toIntention));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// Saves the intention for a day. An empty text clears that day's intention.
+app.put('/api/intentions/:day', (req, res) => {
+  try {
+    const day = req.params.day;
+    if (!DATE_KEY.test(day) || Number.isNaN(new Date(`${day}T00:00:00`).getTime())) {
+      throw badRequest('That date is not valid');
+    }
+    const text = String((req.body && req.body.text) || '').trim();
+    if (text.length > 2000) throw badRequest('Keep the intention under 2000 characters');
+
+    const now = new Date().toISOString();
+    inTransaction(() => {
+      if (!text) {
+        run('DELETE FROM intentions WHERE day = ?', [day]);
+      } else if (get('SELECT id FROM intentions WHERE day = ?', [day])) {
+        run('UPDATE intentions SET text = ?, updated_at = ? WHERE day = ?', [text, now, day]);
+      } else {
+        run('INSERT INTO intentions (day, text, created_at, updated_at) VALUES (?, ?, ?, ?)', [day, text, now, now]);
+      }
+    });
+
+    const row = get('SELECT * FROM intentions WHERE day = ?', [day]);
+    res.json(row ? toIntention(row) : { day, text: '', createdAt: null, updatedAt: null });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// ----- Marginalia: notes beside saved entries and pages -----
+// Notes live in their own table; the original entry or page is never changed.
+
+const NOTE_SOURCES = ['entry', 'page'];
+const NOTE_MAX = 5000;
+
+function sourceExists(type, id) {
+  return type === 'entry' ? entryExists(id) : pageExists(id);
+}
+
+function toNote(row) {
+  return {
+    id: row.id,
+    sourceType: row.source_type,
+    sourceId: row.source_id,
+    text: row.text,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function cleanNoteText(raw) {
+  const text = String(raw || '').trim();
+  if (!text) throw badRequest('Write something in your note first');
+  if (text.length > NOTE_MAX) throw badRequest('That note is too long');
+  return text;
+}
+
+app.get('/api/annotations', (req, res) => {
+  try {
+    const type = String(req.query.sourceType || '');
+    const id = parseId(req.query.sourceId);
+    if (!NOTE_SOURCES.includes(type) || !id) throw badRequest('Choose a saved entry or page');
+    const rows = all(
+      'SELECT * FROM annotations WHERE source_type = ? AND source_id = ? ORDER BY created_at ASC, id ASC',
+      [type, id]
+    );
+    res.json(rows.map(toNote));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.post('/api/annotations', (req, res) => {
+  try {
+    const type = String((req.body && req.body.sourceType) || '');
+    const id = parseId(req.body && req.body.sourceId);
+    if (!NOTE_SOURCES.includes(type) || !id) throw badRequest('Choose a saved entry or page');
+    if (!sourceExists(type, id)) throw badRequest('Save this page first, then you can leave notes beside it');
+    const text = cleanNoteText(req.body.text);
+
+    const now = new Date().toISOString();
+    const noteId = inTransaction(() => {
+      run(
+        'INSERT INTO annotations (source_type, source_id, text, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+        [type, id, text, now, now]
+      );
+      return get('SELECT last_insert_rowid() AS id').id;
+    });
+
+    res.status(201).json(toNote(get('SELECT * FROM annotations WHERE id = ?', [noteId])));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.put('/api/annotations/:id', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id || !get('SELECT id FROM annotations WHERE id = ?', [id])) {
+      return notFound(res, 'Note not found');
+    }
+    const text = cleanNoteText(req.body && req.body.text);
+    inTransaction(() => {
+      run('UPDATE annotations SET text = ?, updated_at = ? WHERE id = ?', [text, new Date().toISOString(), id]);
+    });
+    res.json(toNote(get('SELECT * FROM annotations WHERE id = ?', [id])));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.delete('/api/annotations/:id', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id || !get('SELECT id FROM annotations WHERE id = ?', [id])) {
+      return notFound(res, 'Note not found');
+    }
+    inTransaction(() => {
+      run('DELETE FROM annotations WHERE id = ?', [id]);
+    });
+    res.status(204).end();
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// ----- Favourites for intentions -----
+app.put('/api/intentions/:day/favorite', (req, res) => {
+  try {
+    const day = req.params.day;
+    if (!DATE_KEY.test(day)) throw badRequest('That date is not valid');
+    if (!get('SELECT id FROM intentions WHERE day = ?', [day])) {
+      return notFound(res, 'Save an intention for that day first');
+    }
+    inTransaction(() => {
+      run('UPDATE intentions SET favorite = ? WHERE day = ?', [req.body && req.body.favorite ? 1 : 0, day]);
+    });
+    res.json(toIntention(get('SELECT * FROM intentions WHERE day = ?', [day])));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// ----- The Polaroid Parlour: every saved photo, paged, without copying image data into the list -----
+function parsePhotoPaging(query) {
+  const pageSize = Math.min(Math.max(parseInt(query.pageSize, 10) || 24, 1), 60);
+  const page = Math.max(parseInt(query.page, 10) || 1, 1);
+  return { pageSize, page };
+}
+
+app.get('/api/photos', (req, res) => {
+  try {
+    const { pageSize, page } = parsePhotoPaging(req.query);
+    const where = [];
+    const args = [];
+    if (/^\d{4}$/.test(String(req.query.year || ''))) {
+      where.push('substr(e.created_at, 1, 4) = ?');
+      args.push(String(req.query.year));
+    }
+    if (/^(0[1-9]|1[0-2])$/.test(String(req.query.month || ''))) {
+      where.push('substr(e.created_at, 6, 2) = ?');
+      args.push(String(req.query.month));
+    }
+    if (req.query.place) {
+      where.push('e.place = ?');
+      args.push(String(req.query.place).slice(0, 200));
+    }
+    const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const order = req.query.sort === 'oldest' ? 'ASC' : 'DESC';
+    const total = get(`SELECT COUNT(*) AS n FROM photos p JOIN entries e ON e.id = p.entry_id ${clause}`, args).n;
+    const rows = all(
+      `SELECT p.id, p.entry_id, p.name, p.caption, e.title, e.created_at, e.place, e.mood
+         FROM photos p JOIN entries e ON e.id = p.entry_id ${clause}
+        ORDER BY e.created_at ${order}, p.position, p.id
+        LIMIT ? OFFSET ?`,
+      [...args, pageSize, (page - 1) * pageSize]
+    );
+    const places = all("SELECT DISTINCT place FROM entries WHERE place <> '' ORDER BY place").map((r) => r.place);
+    res.json({
+      items: rows.map((r) => ({
+        _id: r.id,
+        entryId: r.entry_id,
+        name: r.name,
+        caption: r.caption || '',
+        entryTitle: r.title,
+        createdAt: r.created_at,
+        place: r.place || '',
+        mood: r.mood || '',
+      })),
+      total,
+      page,
+      pageSize,
+      places,
+      years: all('SELECT DISTINCT substr(e.created_at, 1, 4) AS y FROM photos p JOIN entries e ON e.id = p.entry_id ORDER BY y DESC').map((r) => r.y),
+    });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// Serves one photo's image bytes, so the gallery list never carries image data.
+app.get('/api/photos/:id/image', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    const row = id ? get('SELECT data_url FROM photos WHERE id = ?', [id]) : null;
+    const match = row && /^data:(image\/[a-z0-9.+-]+);base64,(.*)$/i.exec(row.data_url);
+    if (!match) return notFound(res, 'Photo not found');
+    res.set('Content-Type', match[1]);
+    res.set('Cache-Control', 'private, max-age=3600');
+    res.send(Buffer.from(match[2], 'base64'));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.put('/api/photos/:id', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id || !get('SELECT id FROM photos WHERE id = ?', [id])) return notFound(res, 'Photo not found');
+    const caption = String((req.body && req.body.caption) || '').trim();
+    if (caption.length > 500) throw badRequest('Captions can be at most 500 characters');
+    inTransaction(() => {
+      run('UPDATE photos SET caption = ? WHERE id = ?', [caption, id]);
+    });
+    const row = get('SELECT id, caption FROM photos WHERE id = ?', [id]);
+    res.json({ _id: row.id, caption: row.caption || '' });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// ----- Dearly Kept: every favourited entry, page and intention in one list -----
+// Letters are never included, so locked letters stay out.
+function excerptOf(text) {
+  return String(text || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+}
+
+app.get('/api/collection', (req, res) => {
+  try {
+    const items = [];
+    for (const e of all('SELECT id, title, body, created_at FROM entries WHERE favorite = 1')) {
+      items.push({
+        key: `entry:${e.id}`, type: 'entry', id: e.id, title: e.title || 'Untitled entry',
+        section: 'daybook', date: e.created_at, excerpt: excerptOf(e.body),
+      });
+    }
+    for (const p of all('SELECT id, section, title, body, created_at FROM pages WHERE favorite = 1')) {
+      items.push({
+        key: `page:${p.id}`, type: 'page', id: p.id, title: p.title || 'Untitled page',
+        section: p.section, date: p.created_at, excerpt: excerptOf(p.body),
+      });
+    }
+    for (const i of all('SELECT day, text, created_at FROM intentions WHERE favorite = 1')) {
+      items.push({
+        key: `intention:${i.day}`, type: 'intention', id: i.day, title: `Intention for ${i.day}`,
+        section: 'sankalpa', date: i.day, excerpt: excerptOf(i.text),
+      });
+    }
+
+    const sort = String(req.query.sort || 'newest');
+    const dayOf = (item) => String(item.date).slice(0, 10);
+    if (sort === 'oldest') items.sort((a, b) => dayOf(a).localeCompare(dayOf(b)));
+    else if (sort === 'section') {
+      items.sort((a, b) => a.section.localeCompare(b.section) || dayOf(b).localeCompare(dayOf(a)));
+    } else items.sort((a, b) => dayOf(b).localeCompare(dayOf(a)));
+
+    res.json(items);
   } catch (err) {
     sendError(res, err);
   }

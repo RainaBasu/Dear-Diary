@@ -1,7 +1,7 @@
 /* Palette */
 :root {
   /* Soft romantic colors */
-  --mauve-dust: #CB96BA;
+  --mauve-dust: #80c4d2;
   --bluebell-frost: #DED5E6;
   --venus-flower: #F8ECF1;
   --green-beryl: #D7E2C8;
@@ -12,9 +12,9 @@
   --butter-yellow: #F4D986;
 
   /* Elegant base and text colors */
-  --paper: #FFFAF5;
+  --paper: #e9fffa;
   --forest-deep: #456957;
-  --plum-deep: #80516C;
+  --plum-deep: rgb(255, 130, 105);
   --ink: #48333F;
   --ink-soft: #735661;
 
@@ -30,7 +30,7 @@ body {
   margin: 0;
   font-family: 'DM Sans', system-ui, sans-serif;
   color: var(--ink);
-  background: var(--paper) url('tulip-bg.jpeg') center / cover no-repeat;
+  background: var(--paper) url('tulip-bg.png') center / cover no-repeat;
 }
 
 .app {
@@ -44,7 +44,7 @@ body {
 }
 
 .panel {
-  background: rgba(255, 250, 245, 0.96);
+  background: rgba(243, 255, 250, 0.96);
   border: 1px solid rgba(128, 81, 108, 0.24);
   border-radius: 16px;
   box-shadow: 0 12px 32px rgba(72, 51, 63, 0.08);

@@ -13,7 +13,7 @@
   };
 
   // Feature pages that share the full-width panel.
-  const FEATURE_VIEWS = ['garden', 'jar', 'weather', 'passport', 'letters'];
+  const FEATURE_VIEWS = ['garden', 'jar', 'weather', 'passport', 'letters', 'sankalpa', 'polaroids', 'dearly'];
   const MOODS = {
     sun: { emoji: '☀️', label: 'Sun-Kissed' },
     cloud: { emoji: '☁️', label: 'Softly Clouded' },
@@ -64,6 +64,14 @@
     pageBody: $('#pageBody'),
     saveBtn: $('#saveBtn'),
     deleteBtn: $('#deleteBtn'),
+    noteBtn: $('#noteBtn'),
+    marginalia: $('#marginalia'),
+    marginaliaPage: $('#marginaliaPage'),
+    noteList: $('#noteList'),
+    noteInput: $('#noteInput'),
+    noteAdd: $('#noteAdd'),
+    noteBack: $('#noteBack'),
+    noteHint: $('#noteHint'),
     gardenPrev: $('#gardenPrev'),
     gardenNext: $('#gardenNext'),
     gardenMonth: $('#gardenMonth'),
@@ -100,6 +108,8 @@
     gardenMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
     weatherMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
     selectedPlace: null,
+    marginaliaOpen: false, // notes panel is showing in place of the editor
+    noteSource: null,      // { type, id } of the item whose notes are open
   };
 
   // ---------- Helpers ----------
@@ -197,8 +207,10 @@
     els.tabs.forEach((b) => b.classList.toggle('active', b.dataset.view === state.view));
     els.featureTabs.forEach((b) => b.classList.toggle('active', b.dataset.view === state.view));
     els.roomsBtn.classList.toggle('active', feature);
+    if (feature) state.marginaliaOpen = false;
     els.sidebar.hidden = feature;
-    els.editor.hidden = feature;
+    els.editor.hidden = feature || state.marginaliaOpen;
+    els.marginalia.hidden = feature || !state.marginaliaOpen;
     els.stage.hidden = !feature;
     els.stageViews.forEach((v) => { v.hidden = v.dataset.stage !== state.view; });
     if (feature) return;
@@ -383,7 +395,10 @@
 
   function fillEditor(item) {
     state.currentId = item ? item._id : null;
+    state.marginaliaOpen = false;
+    state.noteSource = null;
     applyView();
+    syncNoteButton();
     els.deleteBtn.hidden = !item;
     els.dateLabel.textContent = item ? `Written ${formatDate(item.createdAt)}` : `New ${itemWord()}`;
 
@@ -407,6 +422,8 @@
       state.photos = [];
       els.pageHeading.value = item ? item.title : '';
       els.pageBody.value = item ? item.body : '';
+      state.favorite = item ? Boolean(item.favorite) : false;
+      renderFavorite();
     }
 
     setDirty(false);
@@ -523,6 +540,7 @@
       section: state.section,
       title: els.pageHeading.value.trim(),
       body: els.pageBody.value,
+      favorite: state.favorite,
     };
   }
 
@@ -543,6 +561,7 @@
       });
 
       state.currentId = saved._id;
+      syncNoteButton();
       if (inDaybook()) state.photos = saved.photos || [];
       els.dateLabel.textContent = `Written ${formatDate(saved.createdAt)}`;
       els.deleteBtn.hidden = false;
@@ -572,6 +591,174 @@
     }
   }
 
+  // ---------- Marginalia: notes beside a saved entry or page ----------
+  // Notes live in their own table, so the original text is never changed.
+  // The editor is only hidden while notes are open, so unsaved edits are kept.
+  const noteSourceType = () => (inDaybook() ? 'entry' : 'page');
+
+  function syncNoteButton() {
+    const saved = Boolean(state.currentId);
+    els.noteBtn.disabled = !saved;
+    els.noteBtn.title = saved ? '' : `Save this ${itemWord()} first, then you can leave notes beside it`;
+  }
+
+  function noteMessage(message, kind = '') {
+    els.noteHint.textContent = message;
+    els.noteHint.className = `hint ${kind}`.trim();
+  }
+
+  // Shows the saved original on the left and its notes on the right.
+  async function openMarginalia() {
+    if (!state.currentId) return;
+    const source = { type: noteSourceType(), id: state.currentId };
+    let saved;
+    try {
+      saved = await api(`${baseUrl()}/${source.id}`);
+    } catch (err) {
+      setStatus(err.message, 'error');
+      return;
+    }
+    state.noteSource = source;
+    state.marginaliaOpen = true;
+    renderMarginaliaPage(saved);
+    applyView();
+    els.noteBtn.setAttribute('aria-expanded', 'true');
+    noteMessage('');
+    await loadNotes();
+    els.noteInput.focus();
+  }
+
+  function closeMarginalia() {
+    if (!state.marginaliaOpen) return;
+    state.marginaliaOpen = false;
+    state.noteSource = null;
+    applyView();
+    els.noteBtn.setAttribute('aria-expanded', 'false');
+    els.noteBtn.focus();
+  }
+
+  function renderMarginaliaPage(item) {
+    const page = els.marginaliaPage;
+    page.innerHTML = '';
+    page.append(
+      el('p', 'marginalia-kicker', `Saved ${formatDate(item.createdAt)}`),
+      el('h3', 'marginalia-title', item.title || `Untitled ${itemWord()}`)
+    );
+    const parts = inDaybook()
+      ? [['', item.body], ['Thoughts', item.thoughts], ['Memories', item.memories]]
+      : [['', item.body]];
+    for (const [label, text] of parts) {
+      if (!text) continue;
+      if (label) page.append(el('h4', 'marginalia-label', label));
+      page.append(el('div', 'marginalia-text', text));
+    }
+  }
+
+  async function loadNotes() {
+    if (!state.noteSource) return;
+    const { type, id } = state.noteSource;
+    try {
+      const notes = await api(`/api/annotations?sourceType=${type}&sourceId=${id}`);
+      // Ignore the answer if the reader has moved on to another item.
+      if (!state.noteSource || state.noteSource.type !== type || state.noteSource.id !== id) return;
+      renderNotes(notes);
+    } catch (err) {
+      noteMessage(err.message, 'error');
+    }
+  }
+
+  function renderNotes(notes) {
+    els.noteList.innerHTML = '';
+    if (!notes.length) {
+      els.noteList.appendChild(el('li', 'note-empty', 'No notes yet. Write what you notice in the margin.'));
+      return;
+    }
+    for (const note of notes) {
+      const li = el('li', 'note-card');
+      const edited = note.updatedAt !== note.createdAt ? ' · edited' : '';
+      const meta = el('div', 'note-meta', `${formatDate(note.createdAt)}${edited}`);
+      const text = el('div', 'note-text', note.text);
+      const actions = el('div', 'note-actions');
+      const editBtn = el('button', 'btn btn-small btn-ghost', 'Edit');
+      const deleteBtn = el('button', 'btn btn-small btn-ghost', 'Delete');
+      editBtn.type = 'button';
+      deleteBtn.type = 'button';
+      actions.append(editBtn, deleteBtn);
+      li.append(meta, text, actions);
+      editBtn.addEventListener('click', () => startNoteEdit(note, text, actions));
+      deleteBtn.addEventListener('click', () => deleteNote(note));
+      els.noteList.appendChild(li);
+    }
+  }
+
+  function startNoteEdit(note, textEl, actions) {
+    const box = el('textarea', 'body-input note-input');
+    box.value = note.text;
+    box.maxLength = 5000;
+    const bar = el('div', 'note-form-actions');
+    const saveBtn = el('button', 'btn btn-small btn-red', 'Save');
+    const cancelBtn = el('button', 'btn btn-small btn-ghost', 'Cancel');
+    saveBtn.type = 'button';
+    cancelBtn.type = 'button';
+    bar.append(saveBtn, cancelBtn);
+    textEl.replaceWith(box);
+    actions.replaceWith(bar);
+    box.focus();
+
+    cancelBtn.addEventListener('click', () => loadNotes());
+    saveBtn.addEventListener('click', async () => {
+      const text = box.value.trim();
+      if (!text) {
+        noteMessage('Write something in your note first, or cancel', 'error');
+        return;
+      }
+      saveBtn.disabled = true;
+      try {
+        await api(`/api/annotations/${note.id}`, { method: 'PUT', body: JSON.stringify({ text }) });
+        noteMessage('Note updated', 'ok');
+        await loadNotes();
+      } catch (err) {
+        noteMessage(err.message, 'error');
+        saveBtn.disabled = false;
+      }
+    });
+  }
+
+  async function deleteNote(note) {
+    if (!confirm('Delete this note for good?')) return;
+    try {
+      await api(`/api/annotations/${note.id}`, { method: 'DELETE' });
+      noteMessage('Note deleted', 'ok');
+      await loadNotes();
+    } catch (err) {
+      noteMessage(err.message, 'error');
+    }
+  }
+
+  async function addNote() {
+    if (!state.noteSource) return;
+    const text = els.noteInput.value.trim();
+    if (!text) {
+      noteMessage('Write something in your note first', 'error');
+      els.noteInput.focus();
+      return;
+    }
+    els.noteAdd.disabled = true;
+    try {
+      await api('/api/annotations', {
+        method: 'POST',
+        body: JSON.stringify({ sourceType: state.noteSource.type, sourceId: state.noteSource.id, text }),
+      });
+      els.noteInput.value = '';
+      noteMessage('Note added', 'ok');
+      await loadNotes();
+    } catch (err) {
+      noteMessage(err.message, 'error');
+    } finally {
+      els.noteAdd.disabled = false;
+    }
+  }
+
   // ---------- Feature pages: shared data ----------
   // Loads every Daybook entry, then redraws the feature page on screen.
   async function loadAll() {
@@ -584,11 +771,354 @@
     if (FEATURE_VIEWS.includes(state.view)) renderStage();
   }
 
+  // ---------- The Polaroid Parlour: every kept photo, with captions ----------
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+    'August', 'September', 'October', 'November', 'December'];
+  const parlour = { page: 1, pageSize: 24, sort: 'newest', year: '', month: '', place: '', flippedId: null };
+  const parlourEls = {
+    sort: document.getElementById('parlourSort'),
+    year: document.getElementById('parlourYear'),
+    month: document.getElementById('parlourMonth'),
+    place: document.getElementById('parlourPlace'),
+    grid: document.getElementById('parlourGrid'),
+    count: document.getElementById('parlourCount'),
+    empty: document.getElementById('parlourEmpty'),
+    prev: document.getElementById('parlourPrev'),
+    next: document.getElementById('parlourNext'),
+    pageLabel: document.getElementById('parlourPage'),
+  };
+
+  parlourEls.month.append(new Option('All months', ''));
+  MONTH_NAMES.forEach((name, i) => parlourEls.month.append(new Option(name, String(i + 1).padStart(2, '0'))));
+
+  function fillParlourFilters(years, places) {
+    if (!years.includes(parlour.year)) parlour.year = '';
+    if (!places.includes(parlour.place)) parlour.place = '';
+    parlourEls.year.replaceChildren(new Option('All years', ''), ...years.map((y) => new Option(y, y)));
+    parlourEls.place.replaceChildren(new Option('All places', ''), ...places.map((p) => new Option(p, p)));
+    parlourEls.year.value = parlour.year;
+    parlourEls.place.value = parlour.place;
+    parlourEls.month.value = parlour.month;
+  }
+
+  async function loadParlour() {
+    const params = new URLSearchParams({ page: parlour.page, pageSize: parlour.pageSize, sort: parlour.sort });
+    if (parlour.year) params.set('year', parlour.year);
+    if (parlour.month) params.set('month', parlour.month);
+    if (parlour.place) params.set('place', parlour.place);
+
+    let data;
+    try {
+      data = await api(`/api/photos?${params}`);
+    } catch (err) {
+      setStatus(err.message, 'error');
+      return;
+    }
+    if (state.view !== 'polaroids') return; // the reader has moved on
+
+    fillParlourFilters(data.years, data.places);
+    const totalPages = Math.max(1, Math.ceil(data.total / data.pageSize));
+    if (parlour.page > totalPages) {
+      parlour.page = totalPages;
+      return loadParlour();
+    }
+
+    parlourEls.grid.replaceChildren(...data.items.map(polaroidCard));
+    const filtered = Boolean(parlour.year || parlour.month || parlour.place);
+    parlourEls.count.textContent = `${data.total} ${data.total === 1 ? 'photo' : 'photos'} kept${filtered ? ', filtered' : ''}`;
+    parlourEls.empty.hidden = data.total > 0;
+    parlourEls.empty.textContent = filtered
+      ? 'No photos match these filters. Try another month, year or place.'
+      : 'No photos yet. Add some to an entry in The Daybook and they will appear here.';
+    parlourEls.prev.disabled = parlour.page <= 1;
+    parlourEls.next.disabled = parlour.page >= totalPages;
+    parlourEls.pageLabel.textContent = `Page ${parlour.page} of ${totalPages}`;
+  }
+
+  function polaroidCard(photo) {
+    const li = el('li', 'polaroid');
+    const inner = el('div', 'polaroid-inner');
+
+    const front = el('div', 'polaroid-face polaroid-front');
+    const img = el('img', 'polaroid-photo');
+    img.src = `/api/photos/${photo._id}/image`;
+    img.alt = photo.caption || photo.name || 'Kept photo';
+    img.loading = 'lazy';
+    const turnOver = el('button', 'btn btn-small btn-ghost polaroid-turn', 'Turn over');
+    turnOver.type = 'button';
+    front.append(img, turnOver);
+
+    const back = el('div', 'polaroid-face polaroid-back');
+    const caption = el('p', 'polaroid-caption', photo.caption || 'No caption yet');
+    const when = el('p', 'polaroid-meta', [formatShortDate(photo.createdAt), photo.place].filter(Boolean).join(' · '));
+    const readBtn = el('button', 'btn btn-small btn-ghost', 'Read this memory');
+    const editBtn = el('button', 'btn btn-small btn-ghost', 'Edit caption');
+    const backBtn = el('button', 'btn btn-small btn-ghost', 'Turn back');
+    readBtn.type = 'button';
+    editBtn.type = 'button';
+    backBtn.type = 'button';
+    const actions = el('div', 'polaroid-actions');
+    actions.append(readBtn, editBtn, backBtn);
+    back.append(caption, when, actions);
+    inner.append(front, back);
+    li.append(inner);
+
+    // Hidden faces are made inert so their buttons are skipped by keyboard and screen readers.
+    // The flipped card is remembered, so it stays turned over after a caption save reloads the list.
+    const setFace = (showBack) => {
+      li.classList.toggle('is-flipped', showBack);
+      front.inert = showBack;
+      back.inert = !showBack;
+    };
+    const flip = (showBack) => {
+      parlour.flippedId = showBack ? photo._id : null;
+      setFace(showBack);
+      (showBack ? readBtn : turnOver).focus({ preventScroll: true });
+    };
+    setFace(parlour.flippedId === photo._id);
+    turnOver.addEventListener('click', () => flip(true));
+    backBtn.addEventListener('click', () => flip(false));
+    readBtn.addEventListener('click', () => openInDaybook(photo.entryId));
+
+    editBtn.addEventListener('click', () => {
+      const box = el('textarea', 'body-input polaroid-caption-input');
+      box.value = photo.caption || '';
+      box.maxLength = 500;
+      box.rows = 2;
+      const save = el('button', 'btn btn-small btn-red', 'Save');
+      const cancel = el('button', 'btn btn-small btn-ghost', 'Cancel');
+      save.type = 'button';
+      cancel.type = 'button';
+      const bar = el('div', 'polaroid-actions');
+      bar.append(save, cancel);
+      caption.replaceWith(box);
+      actions.replaceWith(bar);
+      box.focus();
+      cancel.addEventListener('click', () => loadParlour());
+      save.addEventListener('click', async () => {
+        save.disabled = true;
+        try {
+          await api(`/api/photos/${photo._id}`, { method: 'PUT', body: JSON.stringify({ caption: box.value.trim() }) });
+          setStatus('Caption saved', 'ok');
+          await loadParlour();
+        } catch (err) {
+          setStatus(err.message, 'error');
+          save.disabled = false;
+        }
+      });
+    });
+
+    return li;
+  }
+
+  const resetAndLoadParlour = () => {
+    parlour.page = 1;
+    loadParlour();
+  };
+  parlourEls.sort.addEventListener('change', () => { parlour.sort = parlourEls.sort.value; resetAndLoadParlour(); });
+  parlourEls.year.addEventListener('change', () => { parlour.year = parlourEls.year.value; resetAndLoadParlour(); });
+  parlourEls.month.addEventListener('change', () => { parlour.month = parlourEls.month.value; resetAndLoadParlour(); });
+  parlourEls.place.addEventListener('change', () => { parlour.place = parlourEls.place.value; resetAndLoadParlour(); });
+  parlourEls.prev.addEventListener('click', () => { parlour.page -= 1; loadParlour(); });
+  parlourEls.next.addEventListener('click', () => { parlour.page += 1; loadParlour(); });
+
+  // ---------- Dearly Kept: favourites from every room in one list ----------
+  const KEPT_KIND = { entry: 'Daybook entry', page: 'Page', intention: 'Sankalpa' };
+  const keptSort = document.getElementById('keptSort');
+  const keptList = document.getElementById('keptList');
+  const keptCount = document.getElementById('keptCount');
+  keptSort.addEventListener('change', loadKept);
+
+  function sectionLabelOf(section) {
+    if (section === 'daybook') return 'The Daybook';
+    if (section === 'sankalpa') return 'Sankalpa';
+    return SECTIONS[section] ? SECTIONS[section].label : section;
+  }
+
+  async function loadKept() {
+    let items;
+    try {
+      items = await api(`/api/collection?sort=${encodeURIComponent(keptSort.value)}`);
+    } catch (err) {
+      setStatus(err.message, 'error');
+      return;
+    }
+    if (state.view !== 'dearly') return;
+
+    keptList.replaceChildren();
+    keptCount.textContent = `${items.length} ${items.length === 1 ? 'keepsake' : 'keepsakes'}`;
+    if (!items.length) {
+      keptList.append(el('li', 'note', 'Nothing is kept yet. Press Favorite on an entry, a page or an intention, and it will gather here.'));
+      return;
+    }
+    for (const item of items) {
+      const li = el('li', 'kept-item');
+      const card = el('button', 'kept-card');
+      card.type = 'button';
+      card.append(
+        el('span', 'kept-kind', KEPT_KIND[item.type] || item.type),
+        el('h3', 'kept-title', item.title),
+        el('p', 'kept-meta', `${sectionLabelOf(item.section)} · ${formatShortDate(item.date)}`),
+        el('p', 'kept-excerpt', item.excerpt || 'No text yet.')
+      );
+      card.addEventListener('click', () => openKept(item));
+      li.append(card);
+      keptList.append(li);
+    }
+  }
+
+  // Opens a kept item in the room where it lives.
+  async function openKept(item) {
+    if (state.dirty && !confirm('You have unsaved changes. Leave without saving?')) return;
+    if (item.type === 'entry') {
+      await openInDaybook(item.id);
+    } else if (item.type === 'page') {
+      setDirty(false);
+      state.view = 'pages';
+      state.section = item.section;
+      els.search.value = '';
+      applyView();
+      await loadList();
+      await openItem(item.id);
+    } else {
+      setDirty(false);
+      state.view = 'sankalpa';
+      applyView();
+      await loadAll();
+    }
+  }
+
+  async function toggleIntentionFavorite(row) {
+    try {
+      await api(`/api/intentions/${row.day}/favorite`, {
+        method: 'PUT',
+        body: JSON.stringify({ favorite: !row.favorite }),
+      });
+      await loadIntentions();
+    } catch (err) {
+      setStatus(err.message, 'error');
+    }
+  }
+
+  // ---------- Sankalpa: daily intentions ----------
+  const intentionInput = document.getElementById('intentionInput');
+  const intentionList = document.getElementById('intentionList');
+  const intentionDate = document.getElementById('intentionDate');
+
+  function formatDayKey(key) {
+    return parseDate(key).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  }
+
+  async function loadIntentions() {
+    const today = todayKey();
+    intentionDate.textContent = formatDayKey(today);
+    let rows;
+    try {
+      rows = await api('/api/intentions');
+    } catch (err) {
+      setStatus(err.message, 'error');
+      return;
+    }
+    // Don't overwrite a draft the person is still typing.
+    if (!state.dirty) {
+      const todays = rows.find((r) => r.day === today);
+      intentionInput.value = todays ? todays.text : '';
+    }
+    intentionList.replaceChildren();
+    if (!rows.length) {
+      intentionList.append(el('li', 'note', 'Your intentions will gather here, one for each day.'));
+      return;
+    }
+    for (const row of rows) {
+      const isToday = row.day === today;
+      const item = el('li', isToday ? 'intention-item is-today' : 'intention-item');
+      const head = el('div', 'intention-head');
+      const actions = el('div', 'intention-actions');
+      const editBtn = el('button', 'btn btn-small btn-lime', 'Edit');
+      const deleteBtn = el('button', 'btn btn-small btn-ghost', 'Delete');
+      editBtn.type = 'button';
+      deleteBtn.type = 'button';
+      const favBtn = el('button', 'btn btn-small btn-ghost', row.favorite ? '♥ Favorited' : '♡ Favorite');
+      favBtn.type = 'button';
+      favBtn.setAttribute('aria-pressed', row.favorite ? 'true' : 'false');
+      favBtn.addEventListener('click', () => toggleIntentionFavorite(row));
+      actions.append(favBtn, editBtn, deleteBtn);
+      head.append(el('span', 'intention-day', isToday ? 'Today' : formatDayKey(row.day)), actions);
+      const text = el('p', 'intention-text', row.text);
+      editBtn.addEventListener('click', () => startIntentionEdit(row, text));
+      deleteBtn.addEventListener('click', () => deleteIntention(row));
+      item.append(head, text);
+      intentionList.append(item);
+    }
+  }
+
+  // Writes the intention for one day. An empty text clears that day.
+  async function changeIntention(day, text) {
+    try {
+      await api(`/api/intentions/${day}`, { method: 'PUT', body: JSON.stringify({ text }) });
+    } catch (err) {
+      setStatus(err.message, 'error');
+      return false;
+    }
+    return true;
+  }
+
+  // Turns one listed intention into a text box with Save and Cancel.
+  function startIntentionEdit(row, textEl) {
+    const area = el('textarea', 'body-input intention-input');
+    area.value = row.text;
+    area.maxLength = 2000;
+    const bar = el('div', 'intention-actions');
+    const saveBtn = el('button', 'btn btn-small btn-red', 'Save');
+    const cancelBtn = el('button', 'btn btn-small btn-ghost', 'Cancel');
+    saveBtn.type = 'button';
+    cancelBtn.type = 'button';
+    bar.append(saveBtn, cancelBtn);
+    textEl.replaceWith(area, bar);
+    area.focus();
+
+    cancelBtn.addEventListener('click', () => loadIntentions());
+    saveBtn.addEventListener('click', async () => {
+      const text = area.value.trim();
+      if (!text && !confirm('Saving an empty intention deletes it. Continue?')) return;
+      if (!(await changeIntention(row.day, text))) return;
+      setStatus(text ? 'Intention updated' : 'Intention deleted');
+      await loadIntentions();
+    });
+  }
+
+  async function deleteIntention(row) {
+    if (!confirm('Delete this intention? This cannot be undone.')) return;
+    if (!(await changeIntention(row.day, ''))) return;
+    if (row.day === todayKey()) {
+      intentionInput.value = '';
+      setDirty(false);
+    }
+    setStatus('Intention deleted');
+    await loadIntentions();
+  }
+
+  async function saveIntention() {
+    const text = intentionInput.value.trim();
+    try {
+      await api(`/api/intentions/${todayKey()}`, { method: 'PUT', body: JSON.stringify({ text }) });
+    } catch (err) {
+      setStatus(err.message, 'error');
+      return;
+    }
+    setDirty(false);
+    setStatus(text ? 'Intention saved' : 'Intention cleared');
+    await loadIntentions();
+  }
+
   function renderStage() {
     if (state.view === 'garden') renderGarden();
     else if (state.view === 'weather') renderWeather();
     else if (state.view === 'passport') renderPassport();
     else if (state.view === 'letters') loadLetters();
+    else if (state.view === 'sankalpa') loadIntentions();
+    else if (state.view === 'polaroids') loadParlour();
+    else if (state.view === 'dearly') loadKept();
     else if (state.view === 'jar') renderOnThisDay();
     // The Memory Jar's card is drawn when its button is pressed.
   }
@@ -893,6 +1423,9 @@
     }
   });
 
+  document.getElementById('intentionSave').addEventListener('click', saveIntention);
+  intentionInput.addEventListener('input', () => setDirty(true));
+
   els.featureTabs.forEach((b) => b.addEventListener('click', () => {
     setRoomsOpen(false, true);
     showFeature(b.dataset.view);
@@ -937,6 +1470,9 @@
   els.newBtn.addEventListener('click', newItem);
   els.saveBtn.addEventListener('click', saveItem);
   els.deleteBtn.addEventListener('click', deleteItem);
+  els.noteBtn.addEventListener('click', openMarginalia);
+  els.noteBack.addEventListener('click', closeMarginalia);
+  els.noteAdd.addEventListener('click', addNote);
   els.photoInput.addEventListener('change', async (e) => {
     await handlePhotoFiles(e.target.files);
     e.target.value = ''; // allow choosing the same file again
@@ -952,7 +1488,9 @@
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
-      saveItem();
+      // Save whichever page is open; the feature pages have their own save.
+      if (state.view === 'sankalpa') saveIntention();
+      else if (!FEATURE_VIEWS.includes(state.view)) saveItem();
     }
   });
 
