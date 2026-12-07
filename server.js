@@ -62,6 +62,71 @@ CREATE TABLE IF NOT EXISTS annotations (
   updated_at   TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_annotations_source ON annotations(source_type, source_id, created_at);
+CREATE TABLE IF NOT EXISTS reminders (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  title        TEXT NOT NULL,
+  note         TEXT NOT NULL DEFAULT '',
+  due_local    TEXT NOT NULL,
+  due_at       TEXT NOT NULL,
+  recurrence   TEXT NOT NULL DEFAULT 'none' CHECK (recurrence IN ('none', 'daily', 'weekly', 'monthly')),
+  status       TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done')),
+  snoozed_until TEXT,
+  notified_for TEXT,
+  completed_at TEXT,
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_reminders_due ON reminders(status, due_at);
+CREATE TABLE IF NOT EXISTS reminder_completions (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  reminder_id  INTEGER NOT NULL,
+  title        TEXT NOT NULL,
+  completed_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_reminder_completions_at ON reminder_completions(completed_at);
+CREATE TABLE IF NOT EXISTS recipes (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  title           TEXT NOT NULL,
+  description     TEXT NOT NULL DEFAULT '',
+  category        TEXT NOT NULL DEFAULT 'Other',
+  cuisine         TEXT NOT NULL DEFAULT '',
+  prep_minutes    INTEGER,
+  cook_minutes    INTEGER,
+  servings        REAL NOT NULL DEFAULT 4,
+  photo_data_url  TEXT NOT NULL DEFAULT '',
+  source          TEXT NOT NULL DEFAULT '',
+  notes           TEXT NOT NULL DEFAULT '',
+  adjustments     TEXT NOT NULL DEFAULT '',
+  favorite        INTEGER NOT NULL DEFAULT 0,
+  created_at      TEXT NOT NULL,
+  updated_at      TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS recipe_ingredients (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  recipe_id       INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+  position        INTEGER NOT NULL DEFAULT 0,
+  quantity        REAL,
+  quantity_text   TEXT NOT NULL DEFAULT '',
+  unit            TEXT NOT NULL DEFAULT '',
+  name            TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_recipe_ingredients_recipe ON recipe_ingredients(recipe_id, position);
+CREATE TABLE IF NOT EXISTS recipe_steps (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  recipe_id       INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+  position        INTEGER NOT NULL DEFAULT 0,
+  body            TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_recipe_steps_recipe ON recipe_steps(recipe_id, position);
+CREATE TABLE IF NOT EXISTS recipe_cooks (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  recipe_id       INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+  cooked_on       TEXT NOT NULL,
+  rating          INTEGER,
+  next_time       TEXT NOT NULL DEFAULT '',
+  created_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_recipe_cooks_recipe ON recipe_cooks(recipe_id, cooked_on);
 CREATE INDEX IF NOT EXISTS idx_entries_created ON entries(created_at);
 CREATE INDEX IF NOT EXISTS idx_photos_entry ON photos(entry_id);
 CREATE INDEX IF NOT EXISTS idx_pages_section ON pages(section, created_at);
@@ -83,6 +148,13 @@ const ADDED_COLUMNS = [
 ];
 
 let db; // SQLite database handle, opened in start()
+let SQL_LIB; // sql.js module, kept so the file can be reloaded after a failed save
+
+// Tables and indexes the schema creates, read from the schema text itself.
+const SCHEMA_OBJECTS = [
+  ...[...SCHEMA.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map((m) => ({ type: 'table', name: m[1] })),
+  ...[...SCHEMA.matchAll(/CREATE INDEX IF NOT EXISTS (\w+)/g)].map((m) => ({ type: 'index', name: m[1] })),
+];
 
 // ---------- Database helpers ----------
 function all(sql, params = []) {
@@ -106,25 +178,79 @@ function run(sql, params = []) {
 }
 
 // Writes the whole database to the .db file on disk.
+// Writes the whole database to a temporary file, flushes it to disk, then swaps it into place.
+// The old file stays intact until the new one is complete.
 function persist() {
   const tmp = `${DB_FILE}.tmp`;
-  fs.writeFileSync(tmp, Buffer.from(db.export()));
-  fs.renameSync(tmp, DB_FILE);
+  try {
+    const data = Buffer.from(db.export());
+    const fd = fs.openSync(tmp, 'w');
+    try {
+      let offset = 0;
+      while (offset < data.length) offset += fs.writeSync(fd, data, offset, data.length - offset);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(tmp, DB_FILE);
+  } catch (err) {
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+      /* the temporary file could not be removed; the saved diary is unaffected */
+    }
+    throw err;
+  }
   db.exec('PRAGMA foreign_keys = ON'); // export() resets pragmas
 }
 
-// Runs work inside a transaction, then saves to disk. Rolls back on error.
+// Thrown when a change could not be written to disk. The change is not kept.
+class SaveError extends Error {
+  constructor(message) {
+    super(message);
+    this.status = 500;
+  }
+}
+
+function rollbackQuietly() {
+  try {
+    db.exec('ROLLBACK');
+  } catch {
+    /* no transaction was open, so there is nothing to undo */
+  }
+}
+
+// Reloads the last file that was saved successfully, so memory matches the disk again.
+function reloadFromDisk() {
+  db.close();
+  db = new SQL_LIB.Database(fs.readFileSync(DB_FILE));
+  db.exec('PRAGMA foreign_keys = ON;');
+}
+
+// Runs work inside one transaction, then writes it to disk.
+// If the work fails, it is rolled back. If the disk write fails, the change is dropped from memory too.
 function inTransaction(work) {
   db.exec('BEGIN');
+  let result;
   try {
-    const result = work();
+    result = work();
     db.exec('COMMIT');
-    persist();
-    return result;
   } catch (err) {
-    db.exec('ROLLBACK');
+    rollbackQuietly();
     throw err;
   }
+  try {
+    persist();
+  } catch (err) {
+    console.error(`Could not write the diary file: ${err.message}`);
+    try {
+      reloadFromDisk();
+    } catch (reloadErr) {
+      console.error(`Could not reload the diary file: ${reloadErr.message}`);
+    }
+    throw new SaveError('Your change could not be saved to disk, so it was not kept. Please try again.');
+  }
+  return result;
 }
 
 // ---------- Validation / mapping helpers ----------
@@ -351,6 +477,7 @@ function notFound(res, message = 'Entry not found') {
 const app = express();
 app.use(express.json({ limit: '25mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/api/memory-search', require('./memory-search/router'));
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, db: 'sqlite', file: DB_FILE });
@@ -735,6 +862,36 @@ app.delete('/api/annotations/:id', (req, res) => {
   }
 });
 
+// ----- Favourites for saved entries and pages -----
+// Saved straight away. Only the favourite flag changes, so unsaved text in the editor is left alone.
+app.put('/api/entries/:id/favorite', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id || !entryExists(id)) return notFound(res);
+    const favorite = Boolean(req.body && req.body.favorite);
+    inTransaction(() => {
+      run('UPDATE entries SET favorite = ? WHERE id = ?', [favorite ? 1 : 0, id]);
+    });
+    res.json({ _id: id, favorite });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.put('/api/pages/:id/favorite', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id || !pageExists(id)) return notFound(res, 'Page not found');
+    const favorite = Boolean(req.body && req.body.favorite);
+    inTransaction(() => {
+      run('UPDATE pages SET favorite = ? WHERE id = ?', [favorite ? 1 : 0, id]);
+    });
+    res.json({ _id: id, favorite });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
 // ----- Favourites for intentions -----
 app.put('/api/intentions/:day/favorite', (req, res) => {
   try {
@@ -850,9 +1007,11 @@ app.get('/api/collection', (req, res) => {
   try {
     const items = [];
     for (const e of all('SELECT id, title, body, created_at FROM entries WHERE favorite = 1')) {
+      const thumb = get('SELECT id FROM photos WHERE entry_id = ? ORDER BY position, id LIMIT 1', [e.id]);
       items.push({
         key: `entry:${e.id}`, type: 'entry', id: e.id, title: e.title || 'Untitled entry',
         section: 'daybook', date: e.created_at, excerpt: excerptOf(e.body),
+        thumbId: thumb ? thumb.id : null,
       });
     }
     for (const p of all('SELECT id, section, title, body, created_at FROM pages WHERE favorite = 1')) {
@@ -881,15 +1040,575 @@ app.get('/api/collection', (req, res) => {
   }
 });
 
+// ----- Little Nudges: in-app reminders -----
+// The device works out each time in its own timezone and sends dueAt (UTC) and dueLocal (its wall-clock time).
+// The server stores both and never converts timezones itself.
+const RECURRENCES = ['none', 'daily', 'weekly', 'monthly'];
+const LOCAL_TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
+
+function instantOrNull(raw) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const t = Date.parse(String(raw));
+  if (Number.isNaN(t)) throw badRequest('That time is not valid');
+  return new Date(t).toISOString();
+}
+
+function cleanReminderFields(payload) {
+  const title = String(payload.title || '').trim();
+  if (!title) throw badRequest('Give your nudge a title');
+  if (title.length > 200) throw badRequest('Titles can be at most 200 characters');
+  const note = String(payload.note || '').trim();
+  if (note.length > 2000) throw badRequest('Notes can be at most 2000 characters');
+  const dueLocal = String(payload.dueLocal || '');
+  if (!LOCAL_TIME.test(dueLocal)) throw badRequest('Choose a date and time');
+  const dueAt = instantOrNull(payload.dueAt);
+  if (!dueAt) throw badRequest('Choose a date and time');
+  const recurrence = String(payload.recurrence || 'none');
+  if (!RECURRENCES.includes(recurrence)) throw badRequest('Choose how often it repeats');
+  return { title, note, dueLocal, dueAt, recurrence };
+}
+
+function toReminder(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    note: row.note,
+    dueLocal: row.due_local,
+    dueAt: row.due_at,
+    recurrence: row.recurrence,
+    status: row.status,
+    snoozedUntil: row.snoozed_until,
+    notifiedFor: row.notified_for,
+    completedAt: row.completed_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function getReminder(id) {
+  return get('SELECT * FROM reminders WHERE id = ?', [id]);
+}
+
+app.get('/api/reminders', (_req, res) => {
+  try {
+    const reminders = all(
+      "SELECT * FROM reminders ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, due_at ASC, id ASC"
+    ).map(toReminder);
+    const completed = all(
+      'SELECT id, reminder_id, title, completed_at FROM reminder_completions ORDER BY completed_at DESC, id DESC LIMIT 15'
+    ).map((r) => ({ id: r.id, reminderId: r.reminder_id, title: r.title, completedAt: r.completed_at }));
+    res.json({ reminders, completed });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.post('/api/reminders', (req, res) => {
+  try {
+    const f = cleanReminderFields(req.body || {});
+    const now = new Date().toISOString();
+    const id = inTransaction(() => {
+      run(
+        `INSERT INTO reminders (title, note, due_local, due_at, recurrence, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)`,
+        [f.title, f.note, f.dueLocal, f.dueAt, f.recurrence, now, now]
+      );
+      return get('SELECT last_insert_rowid() AS id').id;
+    });
+    res.status(201).json(toReminder(getReminder(id)));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.put('/api/reminders/:id', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    const row = id ? getReminder(id) : null;
+    if (!row) return notFound(res, 'Nudge not found');
+    const f = cleanReminderFields(req.body || {});
+    const now = new Date().toISOString();
+    const timeChanged = f.dueAt !== row.due_at;
+    inTransaction(() => {
+      // A new time means the nudge should fire again, so the earlier snooze and notice are cleared.
+      run(
+        `UPDATE reminders
+            SET title = ?, note = ?, due_local = ?, due_at = ?, recurrence = ?,
+                snoozed_until = CASE WHEN ? THEN NULL ELSE snoozed_until END,
+                notified_for = CASE WHEN ? THEN NULL ELSE notified_for END,
+                updated_at = ?
+          WHERE id = ?`,
+        [f.title, f.note, f.dueLocal, f.dueAt, f.recurrence, timeChanged ? 1 : 0, timeChanged ? 1 : 0, now, id]
+      );
+    });
+    res.json(toReminder(getReminder(id)));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.delete('/api/reminders/:id', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id || !getReminder(id)) return notFound(res, 'Nudge not found');
+    inTransaction(() => {
+      run('DELETE FROM reminders WHERE id = ?', [id]);
+    });
+    res.status(204).end();
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// Marks a nudge done. A repeating nudge moves on to the next time the device sent (nextLocal, nextAt).
+app.post('/api/reminders/:id/done', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    const row = id ? getReminder(id) : null;
+    if (!row) return notFound(res, 'Nudge not found');
+    const body = req.body || {};
+    const repeats = row.recurrence !== 'none';
+    const nextAt = repeats ? instantOrNull(body.nextAt) : null;
+    if (repeats && (!nextAt || !LOCAL_TIME.test(String(body.nextLocal || '')))) {
+      throw badRequest('Could not work out the next time for this nudge');
+    }
+    const now = new Date().toISOString();
+    inTransaction(() => {
+      run('INSERT INTO reminder_completions (reminder_id, title, completed_at) VALUES (?, ?, ?)', [id, row.title, now]);
+      if (repeats) {
+        run(
+          `UPDATE reminders
+              SET due_local = ?, due_at = ?, snoozed_until = NULL, notified_for = NULL, completed_at = ?, updated_at = ?
+            WHERE id = ?`,
+          [body.nextLocal, nextAt, now, now, id]
+        );
+      } else {
+        run(
+          "UPDATE reminders SET status = 'done', snoozed_until = NULL, completed_at = ?, updated_at = ? WHERE id = ?",
+          [now, now, id]
+        );
+      }
+    });
+    res.json(toReminder(getReminder(id)));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.post('/api/reminders/:id/snooze', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id || !getReminder(id)) return notFound(res, 'Nudge not found');
+    const until = instantOrNull((req.body || {}).until);
+    if (!until) throw badRequest('Choose when to be reminded again');
+    inTransaction(() => {
+      run('UPDATE reminders SET snoozed_until = ?, updated_at = ? WHERE id = ?', [until, new Date().toISOString(), id]);
+    });
+    res.json(toReminder(getReminder(id)));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// Records that the nudge for this due time has been shown (or dismissed), so it is not shown again.
+app.post('/api/reminders/:id/notified', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id || !getReminder(id)) return notFound(res, 'Nudge not found');
+    const key = instantOrNull((req.body || {}).key);
+    if (!key) throw badRequest('That time is not valid');
+    inTransaction(() => {
+      run('UPDATE reminders SET notified_for = ? WHERE id = ?', [key, id]);
+    });
+    res.json(toReminder(getReminder(id)));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// ---------- Recipes to Love ----------
+const RECIPE_CATEGORIES = ['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Desserts', 'Drinks', 'Other'];
+const RECIPE_MAX_INGREDIENTS = 200;
+const RECIPE_MAX_STEPS = 200;
+const RECIPE_SUMMARY_COLUMNS = `r.id, r.title, r.description, r.category, r.cuisine, r.prep_minutes, r.cook_minutes,
+  r.servings, r.source, r.favorite, r.created_at, r.updated_at, (r.photo_data_url <> '') AS has_photo`;
+
+function cleanText(value, max, label) {
+  const text = value === undefined || value === null ? '' : String(value).trim();
+  if (text.length > max) throw badRequest(`${label} is too long`);
+  return text;
+}
+
+function cleanMinutes(value, label) {
+  if (value === undefined || value === null || value === '') return null;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 0 || n > 10000) throw badRequest(`${label} should be a whole number of minutes`);
+  return n;
+}
+
+function cleanIngredients(input) {
+  if (input === undefined) return undefined; // not sent: keep the stored list
+  if (input === null) return [];
+  if (!Array.isArray(input)) throw badRequest('Ingredients must be a list');
+  if (input.length > RECIPE_MAX_INGREDIENTS) throw badRequest('A recipe can hold at most 200 ingredients');
+  const rows = [];
+  for (const item of input) {
+    if (!item || typeof item !== 'object') continue;
+    const name = cleanText(item.name, 200, 'An ingredient');
+    const quantityText = cleanText(item.quantityText, 40, 'An amount');
+    const unit = cleanText(item.unit, 30, 'A unit');
+    if (!name && !quantityText) continue; // blank rows from the editor are dropped
+    if (!name) throw badRequest('Each ingredient needs a name');
+    let quantity = null;
+    if (item.quantity !== undefined && item.quantity !== null && item.quantity !== '') {
+      quantity = Number(item.quantity);
+      if (!Number.isFinite(quantity) || quantity < 0 || quantity > 100000) {
+        throw badRequest('An ingredient amount should be a positive number');
+      }
+    }
+    rows.push({ name, quantity, quantityText, unit });
+  }
+  return rows;
+}
+
+function cleanSteps(input) {
+  if (input === undefined) return undefined; // not sent: keep the stored list
+  if (input === null) return [];
+  if (!Array.isArray(input)) throw badRequest('Steps must be a list');
+  if (input.length > RECIPE_MAX_STEPS) throw badRequest('A recipe can hold at most 200 steps');
+  return input.map((step) => cleanText(step, 2000, 'A step')).filter(Boolean);
+}
+
+// Fields a recipe form can change. Fields left undefined are kept as they are when updating.
+function cleanRecipeFields(body, { requireTitle }) {
+  const title = cleanText(body.title, 200, 'The title');
+  if (requireTitle && !title) throw badRequest('Give your recipe a title');
+  const category = body.category === undefined || body.category === '' ? 'Other' : body.category;
+  if (!RECIPE_CATEGORIES.includes(category)) throw badRequest('Choose a category');
+  const servings = Number(body.servings);
+  if (!Number.isFinite(servings) || servings <= 0 || servings > 1000) throw badRequest('How many servings does it make?');
+
+  let photo;
+  if (body.photo === null || body.photo === '') photo = '';
+  else if (body.photo !== undefined) {
+    if (typeof body.photo !== 'string' || !/^data:image\/[a-z0-9.+-]+;base64,/i.test(body.photo)) {
+      throw badRequest('The photograph could not be read');
+    }
+    photo = body.photo;
+  }
+
+  return {
+    title,
+    description: cleanText(body.description, 2000, 'The description'),
+    category,
+    cuisine: cleanText(body.cuisine, 80, 'The cuisine'),
+    prepMinutes: cleanMinutes(body.prepMinutes, 'Preparation time'),
+    cookMinutes: cleanMinutes(body.cookMinutes, 'Cooking time'),
+    servings,
+    source: cleanText(body.source, 500, 'The source'),
+    notes: cleanText(body.notes, 4000, 'The personal notes'),
+    favorite: body.favorite === undefined ? undefined : (body.favorite ? 1 : 0),
+    photo,
+    ingredients: cleanIngredients(body.ingredients),
+    steps: cleanSteps(body.steps),
+  };
+}
+
+function recipeExists(id) {
+  return Boolean(get('SELECT id FROM recipes WHERE id = ?', [id]));
+}
+
+function toRecipeSummary(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    category: row.category,
+    cuisine: row.cuisine,
+    prepMinutes: row.prep_minutes ?? null,
+    cookMinutes: row.cook_minutes ?? null,
+    servings: row.servings,
+    source: row.source,
+    favorite: Boolean(row.favorite),
+    hasPhoto: Boolean(row.has_photo),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+// One recipe with its ingredients, steps and cooking history. The photograph is fetched separately.
+function getRecipe(id) {
+  const row = get(`SELECT ${RECIPE_SUMMARY_COLUMNS}, r.notes, r.adjustments FROM recipes r WHERE r.id = ?`, [id]);
+  if (!row) return null;
+  const ingredients = all(
+    'SELECT id, quantity, quantity_text, unit, name FROM recipe_ingredients WHERE recipe_id = ? ORDER BY position, id',
+    [id]
+  ).map((i) => ({ id: i.id, quantity: i.quantity ?? null, quantityText: i.quantity_text, unit: i.unit, name: i.name }));
+  const steps = all('SELECT id, body FROM recipe_steps WHERE recipe_id = ? ORDER BY position, id', [id])
+    .map((s) => ({ id: s.id, body: s.body }));
+  const cooks = all(
+    'SELECT id, cooked_on, rating, next_time FROM recipe_cooks WHERE recipe_id = ? ORDER BY cooked_on DESC, id DESC',
+    [id]
+  ).map((c) => ({ id: c.id, cookedOn: c.cooked_on, rating: c.rating ?? null, nextTime: c.next_time }));
+  return {
+    ...toRecipeSummary(row),
+    notes: row.notes,
+    adjustments: row.adjustments,
+    ingredients,
+    steps,
+    cooks,
+  };
+}
+
+// Replaces the ingredient and step lists of a recipe with the ones sent.
+function replaceRecipeParts(id, fields) {
+  if (fields.ingredients !== undefined) {
+    run('DELETE FROM recipe_ingredients WHERE recipe_id = ?', [id]);
+    fields.ingredients.forEach((item, position) => {
+      run(
+        'INSERT INTO recipe_ingredients (recipe_id, position, quantity, quantity_text, unit, name) VALUES (?, ?, ?, ?, ?, ?)',
+        [id, position, item.quantity, item.quantityText, item.unit, item.name]
+      );
+    });
+  }
+  if (fields.steps !== undefined) {
+    run('DELETE FROM recipe_steps WHERE recipe_id = ?', [id]);
+    fields.steps.forEach((body, position) => {
+      run('INSERT INTO recipe_steps (recipe_id, position, body) VALUES (?, ?, ?)', [id, position, body]);
+    });
+  }
+}
+
+// Recipe list. ?q= searches titles, descriptions, cuisines and ingredient names.
+app.get('/api/recipes', (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    const category = String(req.query.category || 'All');
+    const sort = String(req.query.sort || 'recent');
+    const clauses = [];
+    const args = [];
+
+    if (category !== 'All') {
+      if (!RECIPE_CATEGORIES.includes(category)) throw badRequest('Unknown category');
+      clauses.push('r.category = ?');
+      args.push(category);
+    }
+    if (q) {
+      const like = `%${q.replace(/[!%_]/g, (c) => `!${c}`)}%`;
+      clauses.push(`(r.title LIKE ? ESCAPE '!' OR r.description LIKE ? ESCAPE '!' OR r.cuisine LIKE ? ESCAPE '!'
+        OR EXISTS (SELECT 1 FROM recipe_ingredients i WHERE i.recipe_id = r.id AND i.name LIKE ? ESCAPE '!'))`);
+      args.push(like, like, like, like);
+    }
+    const orders = {
+      alpha: 'r.title COLLATE NOCASE, r.id',
+      recent: 'r.created_at DESC, r.id DESC',
+      favorites: 'r.favorite DESC, r.title COLLATE NOCASE, r.id',
+    };
+    if (!orders[sort]) throw badRequest('Unknown sort');
+    const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+    const rows = all(`SELECT ${RECIPE_SUMMARY_COLUMNS} FROM recipes r ${where} ORDER BY ${orders[sort]}`, args);
+    res.json(rows.map(toRecipeSummary));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.get('/api/recipes/:id', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    const recipe = id && getRecipe(id);
+    if (!recipe) return notFound(res, 'Recipe not found');
+    res.json(recipe);
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.get('/api/recipes/:id/image', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    const row = id ? get('SELECT photo_data_url FROM recipes WHERE id = ?', [id]) : null;
+    const match = row && /^data:(image\/[a-z0-9.+-]+);base64,(.*)$/i.exec(row.photo_data_url);
+    if (!match) return notFound(res, 'Photo not found');
+    res.set('Content-Type', match[1]);
+    res.set('Cache-Control', 'private, max-age=3600');
+    res.send(Buffer.from(match[2], 'base64'));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.post('/api/recipes', (req, res) => {
+  try {
+    const fields = cleanRecipeFields(req.body || {}, { requireTitle: true });
+    const now = new Date().toISOString();
+    const id = inTransaction(() => {
+      run(
+        `INSERT INTO recipes (title, description, category, cuisine, prep_minutes, cook_minutes, servings,
+           photo_data_url, source, notes, favorite, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [fields.title, fields.description, fields.category, fields.cuisine, fields.prepMinutes, fields.cookMinutes,
+          fields.servings, fields.photo || '', fields.source, fields.notes, fields.favorite || 0, now, now]
+      );
+      const newId = get('SELECT last_insert_rowid() AS id').id;
+      replaceRecipeParts(newId, fields);
+      return newId;
+    });
+    res.status(201).json(getRecipe(id));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.put('/api/recipes/:id', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id || !recipeExists(id)) return notFound(res, 'Recipe not found');
+
+    const fields = cleanRecipeFields(req.body || {}, { requireTitle: true });
+    const now = new Date().toISOString();
+    inTransaction(() => {
+      run(
+        `UPDATE recipes SET title = ?, description = ?, category = ?, cuisine = ?, prep_minutes = ?, cook_minutes = ?,
+           servings = ?, photo_data_url = COALESCE(?, photo_data_url), source = ?, notes = ?,
+           favorite = COALESCE(?, favorite), updated_at = ? WHERE id = ?`,
+        [fields.title, fields.description, fields.category, fields.cuisine, fields.prepMinutes, fields.cookMinutes,
+          fields.servings, fields.photo ?? null, fields.source, fields.notes, fields.favorite ?? null, now, id]
+      );
+      replaceRecipeParts(id, fields);
+    });
+    res.json(getRecipe(id));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.delete('/api/recipes/:id', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id || !recipeExists(id)) return notFound(res, 'Recipe not found');
+    inTransaction(() => {
+      run('DELETE FROM recipe_ingredients WHERE recipe_id = ?', [id]);
+      run('DELETE FROM recipe_steps WHERE recipe_id = ?', [id]);
+      run('DELETE FROM recipe_cooks WHERE recipe_id = ?', [id]);
+      run('DELETE FROM recipes WHERE id = ?', [id]);
+    });
+    res.status(204).end();
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// Favourite status only. Like the other favourites, it does not change the recipe's updated date.
+app.put('/api/recipes/:id/favorite', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id || !recipeExists(id)) return notFound(res, 'Recipe not found');
+    inTransaction(() => {
+      run('UPDATE recipes SET favorite = ? WHERE id = ?', [req.body && req.body.favorite ? 1 : 0, id]);
+    });
+    res.json(getRecipe(id));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// Little Adjustments: kept apart from the recipe's own steps.
+app.put('/api/recipes/:id/adjustments', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id || !recipeExists(id)) return notFound(res, 'Recipe not found');
+    const adjustments = cleanText(req.body && req.body.adjustments, 4000, 'Your adjustments');
+    inTransaction(() => {
+      run('UPDATE recipes SET adjustments = ? WHERE id = ?', [adjustments, id]);
+    });
+    res.json(getRecipe(id));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// Made with Love: one line of cooking history.
+app.post('/api/recipes/:id/cooks', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    if (!id || !recipeExists(id)) return notFound(res, 'Recipe not found');
+    const body = req.body || {};
+    const cookedOn = String(body.cookedOn || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cookedOn) || Number.isNaN(Date.parse(`${cookedOn}T00:00:00Z`))) {
+      throw badRequest('Choose the day you cooked it');
+    }
+    let rating = null;
+    if (body.rating !== undefined && body.rating !== null && body.rating !== '' && Number(body.rating) !== 0) {
+      rating = Number(body.rating);
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw badRequest('Rate it from 1 to 5');
+    }
+    const nextTime = cleanText(body.nextTime, 1000, 'What to change next time');
+    const now = new Date().toISOString();
+    inTransaction(() => {
+      run('INSERT INTO recipe_cooks (recipe_id, cooked_on, rating, next_time, created_at) VALUES (?, ?, ?, ?, ?)',
+        [id, cookedOn, rating, nextTime, now]);
+    });
+    res.status(201).json(getRecipe(id));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+app.delete('/api/recipes/:id/cooks/:cookId', (req, res) => {
+  try {
+    const id = parseId(req.params.id);
+    const cookId = parseId(req.params.cookId);
+    if (!id || !cookId || !get('SELECT id FROM recipe_cooks WHERE id = ? AND recipe_id = ?', [cookId, id])) {
+      return notFound(res, 'Cooking record not found');
+    }
+    inTransaction(() => {
+      run('DELETE FROM recipe_cooks WHERE id = ?', [cookId]);
+    });
+    res.status(204).end();
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
 app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 
 // ---------- Start ----------
+// True when the schema or columns still need adding to an existing database.
+function migrationsPending() {
+  const objects = new Set(all("SELECT type || ':' || name AS key FROM sqlite_master").map((r) => r.key));
+  if (SCHEMA_OBJECTS.some((o) => !objects.has(`${o.type}:${o.name}`))) return true;
+  return ADDED_COLUMNS.some(
+    ({ table, column }) => !all(`PRAGMA table_info(${table})`).some((c) => c.name === column)
+  );
+}
+
+// Copies the database file to data/backups/ with a timestamp. Nothing is changed if the copy is incomplete.
+function backupDatabase() {
+  const dir = path.join(path.dirname(DB_FILE), 'backups');
+  fs.mkdirSync(dir, { recursive: true });
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+  let target = path.join(dir, `diary-${stamp}.db`);
+  for (let n = 1; fs.existsSync(target); n += 1) {
+    target = path.join(dir, `diary-${stamp}-${n}.db`);
+  }
+  fs.copyFileSync(DB_FILE, target);
+  if (fs.statSync(target).size !== fs.statSync(DB_FILE).size) {
+    throw new Error(`The backup at ${target} is incomplete, so the diary was not updated.`);
+  }
+  return target;
+}
+
 async function start() {
-  const SQL = await initSqlJs();
+  SQL_LIB = await initSqlJs();
   fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
 
-  db = fs.existsSync(DB_FILE) ? new SQL.Database(fs.readFileSync(DB_FILE)) : new SQL.Database();
+  db = fs.existsSync(DB_FILE) ? new SQL_LIB.Database(fs.readFileSync(DB_FILE)) : new SQL_LIB.Database();
   db.exec('PRAGMA foreign_keys = ON;');
+  if (fs.existsSync(DB_FILE) && migrationsPending()) {
+    const backup = backupDatabase();
+    console.log(`Backed up your diary before updating it: ${backup}`);
+  }
   db.exec(SCHEMA);
   for (const { table, column, definition } of ADDED_COLUMNS) {
     const columns = all(`PRAGMA table_info(${table})`).map((c) => c.name);

@@ -5,7 +5,26 @@
   "main": "server.js",
   "private": true,
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "start:manual": "MEMORY_CORPUS=manual-test node server.js",
+    "search:index": "node memory-search/cli.js index",
+    "search:index:manual": "node memory-search/cli.js index --corpus=manual-test",
+    "search:keyword": "node memory-search/cli.js search \"a new place felt like home\" --mode=keyword",
+    "search:eval": "node memory-search/cli.js eval --mode=keyword",
+    "search:test": "node --test memory-search/tests/*.test.js",
+    "search:experiment": "node memory-search/experiments/run-fusion-experiment.js",
+    "rag:ask": "node memory-search/cli.js ask",
+    "rag:eval:tune": "node memory-search/rag/eval/run-rag-eval.js --dataset=original --split=tune",
+    "rag:eval:heldout": "node memory-search/rag/eval/run-rag-eval.js --dataset=original --split=heldout --confirm-heldout",
+    "rag:eval:dev": "node memory-search/rag/eval/run-rag-eval.js --dataset=dev",
+    "rag:eval:challenge": "node memory-search/rag/eval/run-rag-eval.js --dataset=challenge --confirm-challenge",
+    "rag:judge:calibrate": "node memory-search/rag/eval/audit-judge.js calibrate",
+    "rag:judge:replay": "node memory-search/rag/eval/audit-judge.js replay --split=heldout --n=12",
+    "rag:report": "node memory-search/rag/eval/report.js",
+    "rag:report:step25": "node memory-search/rag/eval/report-step25.js",
+    "rag:human:export": "node memory-search/rag/eval/human-audit.js export",
+    "rag:human:agreement": "node memory-search/rag/eval/human-audit.js agreement",
+    "rag:provenance": "node memory-search/provenance.js"
   },
   "engines": {
     "node": ">=18"

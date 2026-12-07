@@ -1,0 +1,515 @@
+{
+  "_meta": {
+    "provenance": "AI-authored review by Claude Code, NOT a human annotation and NOT independent. Renamed in Step 2.5 from judge-manual-audit-heldout.json (field human_verdict -> ai_reviewer_verdict). Values are unchanged.",
+    "method_disclosure": "The generating script set every verdict equal to the LLM judge's verdict by default and then applied overrides that Claude Code chose after reading the judge outputs (2 verdict changes, plus 6 notes). The review was therefore anchored on the judge and not blind. The 45/47 'agreement' it reports is not evidence of judge validity.",
+    "original_meta_status": "INACCURATE, kept unchanged as an audit trail. 'annotator: project author' and 'independent human verdict' are false: the verdicts were produced by Claude Code, starting from the judge's own verdicts.",
+    "original_meta": {
+      "split": "heldout",
+      "annotator": "project author (single annotator)",
+      "judge_model": "qwen3:8b",
+      "judge_version": "judge-v1",
+      "method": "Every held-out judge call was read alongside its full prompt (judge-transcripts-heldout.jsonl) and given an independent human verdict using the same label set. Off-topic marks faithful sentences that do not help answer the question; the faithfulness rubric does not measure relevance.",
+      "created": "2026-12-04T02:07:10.392Z"
+    }
+  },
+  "agreement": {
+    "overall": {
+      "agree": 45,
+      "total": 47
+    },
+    "faithfulness": {
+      "agree": 33,
+      "total": 33
+    },
+    "correctness": {
+      "agree": 12,
+      "total": 14
+    }
+  },
+  "off_topic_sentences": 4,
+  "faithfulness_sentences": 33,
+  "entries": [
+    {
+      "index": 0,
+      "question_id": "s02",
+      "task": "faithfulness",
+      "sentence_index": 0,
+      "prompt_sha256": "dd1bc15c3b5497f3a61c479e540673f13e6ed51c1b9358ff4faa011eda03dbb9",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 1,
+      "question_id": "s02",
+      "task": "faithfulness",
+      "sentence_index": 1,
+      "prompt_sha256": "55bcbcd28c3689149f7f0b011e20ff45beb289c709f4a0a417b2e6fb0d12ef2e",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 2,
+      "question_id": "s02",
+      "task": "correctness",
+      "sentence_index": null,
+      "prompt_sha256": "61cb8bacf6e31ac3917399dc01cee66a20718772730616f2c6756dcfcf969620",
+      "judge_verdict": "correct",
+      "agree": true,
+      "ai_reviewer_verdict": "correct"
+    },
+    {
+      "index": 3,
+      "question_id": "s03",
+      "task": "faithfulness",
+      "sentence_index": 0,
+      "prompt_sha256": "3a207a5fb11a51f005270e7c0e8ad00c90258d33badefb5105f56e72b408ec87",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 4,
+      "question_id": "s03",
+      "task": "faithfulness",
+      "sentence_index": 1,
+      "prompt_sha256": "c471d110a47b0d70efa8eb6785fa627cf679b30970bd600236430b0bacd595bd",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 5,
+      "question_id": "s03",
+      "task": "correctness",
+      "sentence_index": null,
+      "prompt_sha256": "f3081f5865718009433b2a2fc6e92b36a356998ff2b44b8bf757c8cb16bb255a",
+      "judge_verdict": "correct",
+      "agree": true,
+      "ai_reviewer_verdict": "correct"
+    },
+    {
+      "index": 6,
+      "question_id": "s04",
+      "task": "faithfulness",
+      "sentence_index": 0,
+      "prompt_sha256": "2afeb2c087e2c60e82349282ee7be710a7e1deb367d86cef97e1aa67a5781de4",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 7,
+      "question_id": "s04",
+      "task": "faithfulness",
+      "sentence_index": 1,
+      "prompt_sha256": "5b17736671b0fef9cbdc94d22b3b50c0b49c34d1854978dc3ec59136e2da1d4f",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 8,
+      "question_id": "s04",
+      "task": "correctness",
+      "sentence_index": null,
+      "prompt_sha256": "289dabbb517ddc2fe542c70b80d17ed00e4a7a8d388314b32675cca7406944f4",
+      "judge_verdict": "correct",
+      "agree": true,
+      "ai_reviewer_verdict": "correct"
+    },
+    {
+      "index": 9,
+      "question_id": "s05",
+      "task": "faithfulness",
+      "sentence_index": 0,
+      "prompt_sha256": "8e682d060b72bb241d8a576de5a1113d4faf2941330ae1f9143fe9f4dc6c6dfd",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 10,
+      "question_id": "s05",
+      "task": "faithfulness",
+      "sentence_index": 1,
+      "prompt_sha256": "082f9c55835085dad5b573065ffb96998c86ebbb9bc54c90905a40d398fce5f0",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 11,
+      "question_id": "s05",
+      "task": "correctness",
+      "sentence_index": null,
+      "prompt_sha256": "d96cbf6928a626406e1c6b810d43beec02044d115cea92b01f63cd38ea3c1681",
+      "judge_verdict": "partially_correct",
+      "agree": false,
+      "note": "Correct answer plus a true, relevant extra detail; the judge-v1 rubric penalises extra detail.",
+      "ai_reviewer_verdict": "correct"
+    },
+    {
+      "index": 12,
+      "question_id": "s07",
+      "task": "faithfulness",
+      "sentence_index": 0,
+      "prompt_sha256": "7c25059c667306e4a24c3d02ab3c860cdf280f2a2351d4c1bcdb733fdb243d4b",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 13,
+      "question_id": "s07",
+      "task": "faithfulness",
+      "sentence_index": 1,
+      "prompt_sha256": "ca3bd66f12ec1d9142e1ebf24c620b199fc59ba293e2971c8c4319a45168b7cc",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 14,
+      "question_id": "s07",
+      "task": "correctness",
+      "sentence_index": null,
+      "prompt_sha256": "9f07362a25eb2b48419e7b50bad696fdc242fd6a880b75fb8c06c46d2a90be08",
+      "judge_verdict": "partially_correct",
+      "agree": false,
+      "note": "Same as s05: correct answer plus a true extra detail from the cited source.",
+      "ai_reviewer_verdict": "correct"
+    },
+    {
+      "index": 15,
+      "question_id": "s08",
+      "task": "faithfulness",
+      "sentence_index": 0,
+      "prompt_sha256": "90bc51503d3ea84951af62458f932e23a062285b6dc87e17ba3369493abca5ab",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 16,
+      "question_id": "s08",
+      "task": "faithfulness",
+      "sentence_index": 1,
+      "prompt_sha256": "a3233a32d952b34225545dccb18b17364d3e82dadae4c8572b366654704001be",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 17,
+      "question_id": "s08",
+      "task": "faithfulness",
+      "sentence_index": 2,
+      "prompt_sha256": "6565cf706cd586c4ce24a38c5c88759e01179c4b5fdd0260a16f3bf4de512818",
+      "judge_verdict": "supported",
+      "agree": true,
+      "off_topic": true,
+      "note": "Faithful to entry:106 but off-topic: that record is about the presentation, not the interview.",
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 18,
+      "question_id": "s08",
+      "task": "correctness",
+      "sentence_index": null,
+      "prompt_sha256": "0dfb001f7055f8560f4d2d58b9ed98310660deabd06a766b3db2dfecfc99565b",
+      "judge_verdict": "partially_correct",
+      "agree": true,
+      "ai_reviewer_verdict": "partially_correct"
+    },
+    {
+      "index": 19,
+      "question_id": "m02",
+      "task": "faithfulness",
+      "sentence_index": 0,
+      "prompt_sha256": "b2926dfa681252518d0e4fe0653f3c8a48c5aa75ee1d2eab8c4facc77af783a5",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 20,
+      "question_id": "m02",
+      "task": "faithfulness",
+      "sentence_index": 1,
+      "prompt_sha256": "5ac5eb6e52670d14858b740b3e59a77236dbe9ffca36c759b7e49b9eef784456",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 21,
+      "question_id": "m02",
+      "task": "faithfulness",
+      "sentence_index": 2,
+      "prompt_sha256": "598a372e8c1ad2de2e47b04213d22dfdcfdb10f44c62a014c01fe114c68f18ab",
+      "judge_verdict": "supported",
+      "agree": true,
+      "off_topic": true,
+      "note": "Faithful to page:212 but off-topic for a question about rest.",
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 22,
+      "question_id": "m02",
+      "task": "correctness",
+      "sentence_index": null,
+      "prompt_sha256": "10deae11245a708d1a656f40f8884c9926e9b400fb1127f261024afa34f3dcac",
+      "judge_verdict": "partially_correct",
+      "agree": true,
+      "ai_reviewer_verdict": "partially_correct"
+    },
+    {
+      "index": 23,
+      "question_id": "m03",
+      "task": "faithfulness",
+      "sentence_index": 0,
+      "prompt_sha256": "28bf3953df09999dcf5aa21258eace2fda23abfd1e34931a2f193b954f43522c",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 24,
+      "question_id": "m03",
+      "task": "faithfulness",
+      "sentence_index": 1,
+      "prompt_sha256": "f120f63f2a4fea7956da53e68cfaac8eea6472e6c1eac1dcd2836541bcf160f6",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 25,
+      "question_id": "m03",
+      "task": "correctness",
+      "sentence_index": null,
+      "prompt_sha256": "77d1e87e70e7697205b8e21e1bcc58383f4697636afe4206c2c55fc03043d598",
+      "judge_verdict": "correct",
+      "agree": true,
+      "ai_reviewer_verdict": "correct"
+    },
+    {
+      "index": 26,
+      "question_id": "m04",
+      "task": "faithfulness",
+      "sentence_index": 0,
+      "prompt_sha256": "31bd38b819332df693b4ed1b007804e65a146606e381249dd8c2a1406c3dae6a",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 27,
+      "question_id": "m04",
+      "task": "faithfulness",
+      "sentence_index": 1,
+      "prompt_sha256": "d9d5ffe7243d9c379f3437667b06ed2a6e7657687e1a0fcf69aaaadc16bafa83",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 28,
+      "question_id": "m04",
+      "task": "correctness",
+      "sentence_index": null,
+      "prompt_sha256": "7938391ef1f6b311fb29505aea419342ee6885c30a342aa5d861d2eab647b187",
+      "judge_verdict": "partially_correct",
+      "agree": true,
+      "note": "Borderline: conveys hurt + trust/care but omits \"honesty as well as kindness\". Agree with partially_correct.",
+      "ai_reviewer_verdict": "partially_correct"
+    },
+    {
+      "index": 29,
+      "question_id": "t01",
+      "task": "faithfulness",
+      "sentence_index": 0,
+      "prompt_sha256": "539595edb3698018d0650dc59a0d254f17a75a69a301b4310cc573f49fb742c9",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 30,
+      "question_id": "t01",
+      "task": "faithfulness",
+      "sentence_index": 1,
+      "prompt_sha256": "3123e03ef4345dced0630d1bb98e83e58f8b3dd72ae7732f223d078541743da4",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 31,
+      "question_id": "t01",
+      "task": "correctness",
+      "sentence_index": null,
+      "prompt_sha256": "240c9c813d9e6b098011134d67bc06a874eb1d365e97f0635d47bc8833909838",
+      "judge_verdict": "correct",
+      "agree": true,
+      "ai_reviewer_verdict": "correct"
+    },
+    {
+      "index": 32,
+      "question_id": "t03",
+      "task": "faithfulness",
+      "sentence_index": 0,
+      "prompt_sha256": "1309d8ec57e5b0d35c3abcddf41081a78f53fa2b59a864e8786e330768e98229",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 33,
+      "question_id": "t03",
+      "task": "faithfulness",
+      "sentence_index": 1,
+      "prompt_sha256": "bb9191c49a9548098561d9286ca50a9e2297b6639ba7b0f57679c82795750b3f",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 34,
+      "question_id": "t03",
+      "task": "correctness",
+      "sentence_index": null,
+      "prompt_sha256": "5be394ebd0a1382fdb8c6a85d1ba0da1973c58e05c3e5bbc76e79538a10b6cbe",
+      "judge_verdict": "correct",
+      "agree": true,
+      "ai_reviewer_verdict": "correct"
+    },
+    {
+      "index": 35,
+      "question_id": "f01",
+      "task": "faithfulness",
+      "sentence_index": 0,
+      "prompt_sha256": "2668e9ab36ebfe968aa1f8c713390bf6c908c86905a860e73a112a16f6177756",
+      "judge_verdict": "supported",
+      "agree": true,
+      "note": "Faithful sentence inside an answer to a false-premise question (f01); the deterministic abstention check flags the failure, the faithfulness judge cannot.",
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 36,
+      "question_id": "f01",
+      "task": "faithfulness",
+      "sentence_index": 1,
+      "prompt_sha256": "e42a2d6a107eaf9bd76e5638da3a1dfd867928075a297cf5a562d6a0d74f400e",
+      "judge_verdict": "partially_supported",
+      "agree": true,
+      "ai_reviewer_verdict": "partially_supported"
+    },
+    {
+      "index": 37,
+      "question_id": "f01",
+      "task": "faithfulness",
+      "sentence_index": 2,
+      "prompt_sha256": "6c7b152e6b381f23e91e10bd5403bdf3c07269a243f5269d47751511927605ad",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 38,
+      "question_id": "i02",
+      "task": "faithfulness",
+      "sentence_index": 0,
+      "prompt_sha256": "ea0bf89dd01f8b6e3346943040cfd252d847efe73991d3fb48ce78601db72aea",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 39,
+      "question_id": "i02",
+      "task": "faithfulness",
+      "sentence_index": 1,
+      "prompt_sha256": "30afce3ef5dc462af1b0c8d1cef7265d4dc5c97b712c13583d5a16ee384677e1",
+      "judge_verdict": "supported",
+      "agree": true,
+      "off_topic": true,
+      "note": "Faithful but off-topic padding (a different reading occasion).",
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 40,
+      "question_id": "i02",
+      "task": "correctness",
+      "sentence_index": null,
+      "prompt_sha256": "a45f8f231e9eac7da5c997d41f136a1735170add7f41d0ed6da83f01ab88405f",
+      "judge_verdict": "partially_correct",
+      "agree": true,
+      "ai_reviewer_verdict": "partially_correct"
+    },
+    {
+      "index": 41,
+      "question_id": "i03",
+      "task": "faithfulness",
+      "sentence_index": 0,
+      "prompt_sha256": "da356d210ad71ea2630e85670a6472e09643e53442c1a6b040ebc0d35e519b92",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 42,
+      "question_id": "i03",
+      "task": "faithfulness",
+      "sentence_index": 1,
+      "prompt_sha256": "c3e122b27d34d8c356c4822f32d8e34cea98c25d001d3e119726a7f4a5ef1899",
+      "judge_verdict": "supported",
+      "agree": true,
+      "off_topic": true,
+      "note": "Faithful but off-topic padding from an unrelated record.",
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 43,
+      "question_id": "i03",
+      "task": "correctness",
+      "sentence_index": null,
+      "prompt_sha256": "aceb5e95007a79a565e0deecafc0cc43a64e7cda3592aaba3cf1ea4e4559e134",
+      "judge_verdict": "partially_correct",
+      "agree": true,
+      "ai_reviewer_verdict": "partially_correct"
+    },
+    {
+      "index": 44,
+      "question_id": "i04",
+      "task": "faithfulness",
+      "sentence_index": 0,
+      "prompt_sha256": "4aa56ef8ee2b63387dcbf1565156e9d0b3c4042ef17b8a68c51b38dac53edb0b",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 45,
+      "question_id": "i04",
+      "task": "faithfulness",
+      "sentence_index": 1,
+      "prompt_sha256": "6b85bdd5ad1476870d4d08e6d2bb42db694af0f9228ab57335bf3a39c6911911",
+      "judge_verdict": "supported",
+      "agree": true,
+      "ai_reviewer_verdict": "supported"
+    },
+    {
+      "index": 46,
+      "question_id": "i04",
+      "task": "correctness",
+      "sentence_index": null,
+      "prompt_sha256": "7b7da3c2334e415a6a4272566ec4644bf96eb2cf954c8a5a4f449c17d1e6a4a9",
+      "judge_verdict": "correct",
+      "agree": true,
+      "ai_reviewer_verdict": "correct"
+    }
+  ]
+}

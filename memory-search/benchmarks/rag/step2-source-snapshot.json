@@ -1,0 +1,160 @@
+{
+  "note": "Snapshot taken at the start of Step 2.5, before any Step 2.5 change. The Step 2 result files record git commit 9ee3dbc, but the evaluated code was uncommitted, so that commit does NOT contain it. Pipeline and scoring files (memory-search/rag/*.js, rag/eval/scoring.js, judge.js, run-rag-eval.js) were last modified before the held-out run at 2026-12-04T02:06Z and are unchanged in this snapshot. Files changed after that run: rag/eval/report.js (rendering only), cli.js (added ask command), tests, docs. provenance.js itself is new in Step 2.5.",
+  "generated_at": "2026-12-04T02:34:47.506Z",
+  "git": {
+    "commit": "9ee3dbc8f133f6c408f89e5cdefcfe81c001c888",
+    "dirty": true,
+    "note": "Working tree differs from the recorded commit for evaluated paths; use source.tree_sha256 to identify the exact code."
+  },
+  "source": {
+    "tree_sha256": "6f17eab601fe5eed202d481a9d253a17cf9f84bc6ac263560110788e5e9b5711",
+    "file_count": 36,
+    "files": [
+      {
+        "path": "memory-search/cli.js",
+        "sha256": "58bf4792ee44825af6294922cff8c82d6b430bd365301cc4f33e923b84ef72de"
+      },
+      {
+        "path": "memory-search/demo/eval-queries.json",
+        "sha256": "33faa2017858b6b05bc97903d34067b231ab3d56257f8bab5bc1bd673aa48550"
+      },
+      {
+        "path": "memory-search/demo/memories.json",
+        "sha256": "bb5e15eac5e8f8e783f5021bc4a77c266e23d8f06c5c8448c33b0f45bc4690d5"
+      },
+      {
+        "path": "memory-search/experiments/fusion.js",
+        "sha256": "ffa689a6a1a6d68bb48cd98d88c6b2f486ccc3ebf79fa529cd8517148552aa72"
+      },
+      {
+        "path": "memory-search/experiments/metrics.js",
+        "sha256": "f3a11d6bcad5b97a84903b8ca85a676a2dc289336a33f93c3fcce319c68d5724"
+      },
+      {
+        "path": "memory-search/experiments/queries-v2.json",
+        "sha256": "04a79665afc049b3eca1e7aafe119b7e96374f7230a50154e8c5f6fd5405c693"
+      },
+      {
+        "path": "memory-search/experiments/report.js",
+        "sha256": "e2026dd559a58e810e151834bbd70abe758cc125eff9f22b0aced435d5cc9708"
+      },
+      {
+        "path": "memory-search/experiments/run-fusion-experiment.js",
+        "sha256": "d34555d7fa52eb0e939a35d401c1bf9429833962b7d07e8d7220b73b34a3421a"
+      },
+      {
+        "path": "memory-search/experiments/split.js",
+        "sha256": "4cecbfae0fa1f8704282509b5bd50bba6fa7b9b6329ba77dfc909ed355b7097f"
+      },
+      {
+        "path": "memory-search/provenance.js",
+        "sha256": "488cafabd5052e209d395bf0a5020e31f9d517a0197eaba7aeb0bc96ad0773ac"
+      },
+      {
+        "path": "memory-search/rag/config.js",
+        "sha256": "e3d85ce7e58e877bc0832d5bf2b720a855fb3c8d30cf1e8b4b55fc1787e7f16e"
+      },
+      {
+        "path": "memory-search/rag/eval/audit-judge.js",
+        "sha256": "dc9b8f64e7685ee7aabb12369551e4ff7139ba6cbe1848297f7e69d9f0851f25"
+      },
+      {
+        "path": "memory-search/rag/eval/judge-calibration.json",
+        "sha256": "98e69667c3d97a17a05b437576c3989c04d17ff5d546bdc11b39dc35bdfb3f3f"
+      },
+      {
+        "path": "memory-search/rag/eval/judge.js",
+        "sha256": "4a12009f7b8a5abfddda4dfeb72895f45299a48db9a997791ffff671d2a9df46"
+      },
+      {
+        "path": "memory-search/rag/eval/rag-questions.json",
+        "sha256": "d2aa0dac7c9f33337bd5bbc32496384e64a90e240cbeb2d39d884e80e6fae66b"
+      },
+      {
+        "path": "memory-search/rag/eval/report.js",
+        "sha256": "7a5c32fc8181bf3eb051eff66c9b336a35295f1c940a761a3c9967e2bcda65db"
+      },
+      {
+        "path": "memory-search/rag/eval/run-rag-eval.js",
+        "sha256": "896e0def0dd1532335da2a58840f129c81a3ee7a50833104031165615e785ccd"
+      },
+      {
+        "path": "memory-search/rag/eval/scoring.js",
+        "sha256": "a6939eaa8c644ab8681c9ab48b1914a0811fe47eb8a3eacc889a44b7bc401e49"
+      },
+      {
+        "path": "memory-search/rag/evidence.js",
+        "sha256": "352c382d8ff3f069fa8ebec8a05461eb1337027e599d2b27ef0676dc0e1cad2f"
+      },
+      {
+        "path": "memory-search/rag/fixtures/adversarial-records.json",
+        "sha256": "55ee588bc8bef4835a829f507f6cdea786aa035ba1fd2801c02d303fbe86dfe2"
+      },
+      {
+        "path": "memory-search/rag/injection.js",
+        "sha256": "fd2139ffd843c502f13f21566c0d4fd7d0472a971cbcce9886f2f0efe46f9d30"
+      },
+      {
+        "path": "memory-search/rag/ollama-chat.js",
+        "sha256": "ca8c8b1ce596e16bcd8b9d12a006862480d30f1b8c3770ad4439a6ffc10c3aa7"
+      },
+      {
+        "path": "memory-search/rag/prompt.js",
+        "sha256": "952233f6397f19ecc0cea8a61442b53f9bb32d9ab35960e9b23a15f1c2ff9590"
+      },
+      {
+        "path": "memory-search/rag/rag-service.js",
+        "sha256": "00408d6b5a8bb03a4dccfa2ffd0eb43e0034af34f75c1d1fbe512b66557e5932"
+      },
+      {
+        "path": "memory-search/rag/verify.js",
+        "sha256": "93e01360077a91393a4d4ba97520d4c27a8d688dbfcf8cf61182ebb87c1537b1"
+      },
+      {
+        "path": "memory-search/router.js",
+        "sha256": "11008282c7dea34ef7ece5bd7444eb7112a14c6760ea7a511337fdf7afab73a4"
+      },
+      {
+        "path": "memory-search/src/corpus.js",
+        "sha256": "40fa6ef36215baf7de7767ede42ce2cf0452bbbcbba3d7ef5ea040eed26718e4"
+      },
+      {
+        "path": "memory-search/src/index-store.js",
+        "sha256": "1656775cea4621209fef2c9e5a3e91dadd94a46f47884f2588b3d0a4d148f8b5"
+      },
+      {
+        "path": "memory-search/src/ollama.js",
+        "sha256": "76b978d13ab0bbeb111afdf8c6b37c4179932996cf11656d2af4b9138dceca70"
+      },
+      {
+        "path": "memory-search/src/retrieval.js",
+        "sha256": "06cd802a702fef0b5a6a120d6244109c2142e6375cabf6a2c17f2d86868da934"
+      },
+      {
+        "path": "memory-search/src/search-service.js",
+        "sha256": "d4f6458faef20a5940d2b886042d18841df57e602ac1a07922e69240865dc5cf"
+      },
+      {
+        "path": "package-lock.json",
+        "sha256": "065f118158633f30457f37af04f04fcd57cccd2daca42f6f018e6508b673f538"
+      },
+      {
+        "path": "package.json",
+        "sha256": "b4e6e194a10c3577bd2bfee4d8ab308b43cea8758aa092bf28c441690869e3a2"
+      },
+      {
+        "path": "public/memory-explorer.css",
+        "sha256": "09314d5130e35f99dbf215f8ec27fef76e3d1576b79ba95272aacdbb4fe60a8f"
+      },
+      {
+        "path": "public/memory-explorer.html",
+        "sha256": "779df7a6706916227f6cd411366365faaa2b97cc9609a787ce5426acbf88881b"
+      },
+      {
+        "path": "public/memory-explorer.js",
+        "sha256": "1b40c72965392905a3f8a18260fb103a1b6a48e585bae9b03c119229b6e02db0"
+      }
+    ]
+  },
+  "node": "v22.11.0"
+}

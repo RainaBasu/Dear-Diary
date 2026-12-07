@@ -1,0 +1,17 @@
+[
+  {"id":"q01","query":"feeling like a stranger after moving","relevant":["entry:101","page:201"]},
+  {"id":"q02","query":"what made a new neighborhood feel like home","relevant":["entry:102","page:201"]},
+  {"id":"q03","query":"an unexpected adventure after getting lost","relevant":["entry:105","page:209"]},
+  {"id":"q04","query":"how did I handle stress before speaking in public","relevant":["entry:106","entry:114"]},
+  {"id":"q05","query":"friendship requires hard conversations","relevant":["entry:109","page:204"]},
+  {"id":"q06","query":"learning to relax without feeling guilty","relevant":["entry:104","page:205","intention:302"]},
+  {"id":"q07","query":"a cozy pasta dinner with herbs and cheese","relevant":["recipe:401"]},
+  {"id":"q08","query":"visiting the sea on a weekend trip","relevant":["entry:112"]},
+  {"id":"q09","query":"feeling overwhelmed by too many obligations","relevant":["entry:111","page:212"]},
+  {"id":"q10","query":"recovering after a failed plan","relevant":["entry:117","entry:107"]},
+  {"id":"q11","query":"a fresh start when the leaves turn orange","relevant":["entry:115"]},
+  {"id":"q12","query":"being kind instead of reacting immediately","relevant":["page:208","intention:301"]},
+  {"id":"q13","query":"baking something sweet with apples","relevant":["recipe:404"]},
+  {"id":"q14","query":"finding calm during the sound of a storm","relevant":["entry:108"]},
+  {"id":"q15","query":"uncertainty about job applications","relevant":["page:206","entry:114"]}
+]

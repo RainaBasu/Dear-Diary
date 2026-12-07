@@ -1,0 +1,213 @@
+{
+ "_meta": {
+  "description": "Memory Atelier retrieval benchmark v2. Synthetic, hand-labelled. The 15 \"original\" queries are copied verbatim from demo/eval-queries.json (which is left unchanged). Binary relevance at the source level.",
+  "split_rule": "Within each category, sort by sha256(\"memory-atelier-split-v1:\"+id); first floor(n/2) -> tune, rest -> heldout. See experiments/split.js.",
+  "no_relevant_queries": "relevant = []. Excluded from rank metrics; scored for abstention instead."
+ },
+ "queries": [
+  {
+   "id": "q01",
+   "category": "original", "split": "heldout", "query": "feeling like a stranger after moving", "relevant": ["entry:101","page:201"]
+  },
+  {
+   "id": "q02",
+   "category": "original", "split": "tune", "query": "what made a new neighborhood feel like home", "relevant": ["entry:102","page:201"]
+  },
+  {
+   "id": "q03",
+   "category": "original", "split": "heldout", "query": "an unexpected adventure after getting lost", "relevant": ["entry:105","page:209"]
+  },
+  {
+   "id": "q04",
+   "category": "original", "split": "tune", "query": "how did I handle stress before speaking in public", "relevant": ["entry:106","entry:114"]
+  },
+  {
+   "id": "q05",
+   "category": "original", "split": "tune", "query": "friendship requires hard conversations", "relevant": ["entry:109","page:204"]
+  },
+  {
+   "id": "q06",
+   "category": "original", "split": "tune", "query": "learning to relax without feeling guilty", "relevant": ["entry:104","page:205","intention:302"]
+  },
+  {
+   "id": "q07",
+   "category": "original", "split": "tune", "query": "a cozy pasta dinner with herbs and cheese", "relevant": ["recipe:401"]
+  },
+  {
+   "id": "q08",
+   "category": "original", "split": "heldout", "query": "visiting the sea on a weekend trip", "relevant": ["entry:112"]
+  },
+  {
+   "id": "q09",
+   "category": "original", "split": "tune", "query": "feeling overwhelmed by too many obligations", "relevant": ["entry:111","page:212"]
+  },
+  {
+   "id": "q10",
+   "category": "original", "split": "heldout", "query": "recovering after a failed plan", "relevant": ["entry:117","entry:107"]
+  },
+  {
+   "id": "q11",
+   "category": "original", "split": "tune", "query": "a fresh start when the leaves turn orange", "relevant": ["entry:115"]
+  },
+  {
+   "id": "q12",
+   "category": "original", "split": "heldout", "query": "being kind instead of reacting immediately", "relevant": ["page:208","intention:301"]
+  },
+  {
+   "id": "q13",
+   "category": "original", "split": "heldout", "query": "baking something sweet with apples", "relevant": ["recipe:404"]
+  },
+  {
+   "id": "q14",
+   "category": "original", "split": "heldout", "query": "finding calm during the sound of a storm", "relevant": ["entry:108"]
+  },
+  {
+   "id": "q15",
+   "category": "original", "split": "heldout", "query": "uncertainty about job applications", "relevant": ["page:206","entry:114"]
+  },
+  {
+   "id": "p01",
+   "category": "paraphrase", "split": "heldout", "query": "jittery before being quizzed by engineers for a role", "relevant": ["entry:114"], "note": "avoids 'interview', 'technical', 'anxious'"
+  },
+  {
+   "id": "p02",
+   "category": "paraphrase", "split": "tune", "query": "the evening a downpour made me feel serene by myself", "relevant": ["entry:108"], "note": "avoids 'rain', 'storm', 'peaceful', 'lonely'"
+  },
+  {
+   "id": "p03",
+   "category": "paraphrase", "split": "tune", "query": "trying ceramics for the first time and enjoying being clumsy at it", "relevant": ["entry:113"], "note": "avoids 'pottery', 'clay', 'beginner'"
+  },
+  {
+   "id": "p04",
+   "category": "paraphrase", "split": "heldout", "query": "admitting to a buddy that they upset me, even though it felt stiff", "relevant": ["entry:109","page:204"], "note": "avoids 'friend', 'hurt', 'honest', 'awkward'"
+  },
+  {
+   "id": "p05",
+   "category": "paraphrase", "split": "heldout", "query": "taking on more commitments than I could handle", "relevant": ["entry:111","page:212"], "note": "avoids 'projects', 'obligations', 'overwhelmed'"
+  },
+  {
+   "id": "p06",
+   "category": "paraphrase", "split": "heldout", "query": "a chilled beverage with stone fruit and a spicy root", "relevant": ["recipe:402"], "note": "avoids 'tea', 'peach', 'ginger', 'ice'"
+  },
+  {
+   "id": "p07",
+   "category": "paraphrase", "split": "tune", "query": "a side of roasted spuds with citrus", "relevant": ["recipe:403"], "note": "avoids 'potatoes', 'lemon'"
+  },
+  {
+   "id": "p08",
+   "category": "paraphrase", "split": "heldout", "query": "judging how far I've come against my peers' achievements", "relevant": ["page:203"], "note": "avoids 'growth', 'milestones', 'progress'"
+  },
+  {
+   "id": "p09",
+   "category": "paraphrase", "split": "tune", "query": "a contemplative habit at dawn", "relevant": ["page:207"], "note": "avoids 'morning', 'ritual', 'sitting still'"
+  },
+  {
+   "id": "p10",
+   "category": "paraphrase", "split": "tune", "query": "a trek that dragged on but rewarded us with a panorama at dusk", "relevant": ["page:210"], "note": "avoids 'hike', 'trail', 'lookout', 'sunset'"
+  },
+  {
+   "id": "p11",
+   "category": "paraphrase", "split": "heldout", "query": "the code finally ran after days of fixing bugs", "relevant": ["entry:107"], "note": "overlaps only on 'finally'"
+  },
+  {
+   "id": "p12",
+   "category": "paraphrase", "split": "tune", "query": "buying fruit and snapping pictures at a weekend bazaar", "relevant": ["entry:110"], "note": "avoids 'peaches', 'photographs', 'market'"
+  },
+  {
+   "id": "t01",
+   "category": "temporal", "split": "heldout", "query": "how did my feelings about the new city change between January and February", "relevant": ["entry:101","page:201","entry:102"], "note": "needs Jan (101, 201) and Feb (102); dates are not in the indexed text"
+  },
+  {
+   "id": "t02",
+   "category": "temporal", "split": "tune", "query": "compare my nerves before the spring presentation with how I felt before the summer interview", "relevant": ["entry:106","entry:114"], "note": "two endpoints, April and August"
+  },
+  {
+   "id": "t03",
+   "category": "temporal", "split": "tune", "query": "how did I deal with setbacks in May compared to October", "relevant": ["entry:107","entry:117"], "note": "May debugging win vs October missed deadline; months only in metadata"
+  },
+  {
+   "id": "t04",
+   "category": "temporal", "split": "tune", "query": "what recipes did I save in autumn compared to summer", "relevant": ["recipe:402","recipe:403","recipe:404"], "note": "summer = Jun-Aug (402, 403), autumn = Sep-Nov (404); 401 is spring"
+  },
+  {
+   "id": "t05",
+   "category": "temporal", "split": "heldout", "query": "was my mood lighter in September than during the overwhelmed weeks of early summer", "relevant": ["page:212","entry:111","page:213","entry:115"], "note": "Jun/Jul overload vs Sep reset"
+  },
+  {
+   "id": "t06",
+   "category": "temporal", "split": "heldout", "query": "how did my attitude toward rest evolve over the year", "relevant": ["entry:104","page:205","intention:302"], "note": "Mar, Jun, Sep"
+  },
+  {
+   "id": "t07",
+   "category": "temporal", "split": "heldout", "query": "earlier in the year versus later, how did I handle conflict with people close to me", "relevant": ["page:202","page:204","entry:109","entry:118"], "note": "Feb distance -> Apr/Jun honesty -> Oct argument"
+  },
+  {
+   "id": "t08",
+   "category": "temporal", "split": "tune", "query": "the first dinner with friends this year compared with sharing food with neighbors in the fall", "relevant": ["entry:103","entry:116"], "note": "March vs September"
+  },
+  {
+   "id": "a01",
+   "category": "ambiguous", "split": "tune", "query": "home", "relevant": ["entry:101","entry:102","page:201","entry:104"], "note": "feeling at home (101, 102, 201) or staying home (104)"
+  },
+  {
+   "id": "a02",
+   "category": "ambiguous", "split": "heldout", "query": "the walk", "relevant": ["entry:118","entry:107"], "note": "long walk after an argument or celebratory short walk"
+  },
+  {
+   "id": "a03",
+   "category": "ambiguous", "split": "tune", "query": "train", "relevant": ["entry:105","entry:112"], "note": "wrong train or coast train"
+  },
+  {
+   "id": "a04",
+   "category": "ambiguous", "split": "heldout", "query": "something warm", "relevant": ["entry:115","recipe:404"], "note": "warm drink or warm crumble"
+  },
+  {
+   "id": "a05",
+   "category": "ambiguous", "split": "heldout", "query": "a quiet moment", "relevant": ["entry:108","entry:104","page:207","intention:302"], "note": "many valid readings"
+  },
+  {
+   "id": "a06",
+   "category": "ambiguous", "split": "heldout", "query": "peach", "relevant": ["entry:110","recipe:402"], "note": "market purchase or recipe ingredient"
+  },
+  {
+   "id": "a07",
+   "category": "ambiguous", "split": "tune", "query": "a fresh start", "relevant": ["entry:101","entry:115","page:213"], "note": "moving, new season, or mood reset"
+  },
+  {
+   "id": "a08",
+   "category": "ambiguous", "split": "tune", "query": "promises", "relevant": ["page:208","intention:301","intention:302"], "note": "a promise reflection or daily intentions"
+  },
+  {
+   "id": "n01",
+   "category": "no_relevant", "split": "tune", "query": "my dog's vet appointment", "relevant": [], "note": "no pets in corpus"
+  },
+  {
+   "id": "n02",
+   "category": "no_relevant", "split": "tune", "query": "filing my tax return", "relevant": [], "note": "no finances in corpus"
+  },
+  {
+   "id": "n03",
+   "category": "no_relevant", "split": "heldout", "query": "learning to play the piano", "relevant": [], "note": "hard negative: 'learning' matches page:201 lexically"
+  },
+  {
+   "id": "n04",
+   "category": "no_relevant", "split": "heldout", "query": "a snowy ski trip in the mountains", "relevant": [], "note": "hard negative: near page:210 (mountain trail) and entry:112 (trip)"
+  },
+  {
+   "id": "n05",
+   "category": "no_relevant", "split": "heldout", "query": "chocolate birthday cake recipe", "relevant": [], "note": "hard negative: recipes exist, but not this one"
+  },
+  {
+   "id": "n06",
+   "category": "no_relevant", "split": "tune", "query": "a wedding ceremony I attended", "relevant": [], "note": "no weddings in corpus"
+  },
+  {
+   "id": "n07",
+   "category": "no_relevant", "split": "tune", "query": "arguing with my landlord about rent", "relevant": [], "note": "hard negative: near entry:118 (argument) and entry:101 (apartment)"
+  },
+  {
+   "id": "n08",
+   "category": "no_relevant", "split": "heldout", "query": "my first day at a new job", "relevant": [], "note": "hard negative: near entry:114 (interview) and entry:101 (starting over)"
+  }
+ ]
+}

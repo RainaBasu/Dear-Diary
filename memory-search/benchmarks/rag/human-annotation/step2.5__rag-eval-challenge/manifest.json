@@ -1,0 +1,16 @@
+{
+  "created_at": "2026-12-04T03:59:03.371Z",
+  "source_run": "memory-search/benchmarks/rag/step2.5/rag-eval-challenge.json",
+  "source_run_sha256": "2038238b4efd8acba029498f18330317f6cac1e1bd4c916a403efc0bcdf45e2e",
+  "blank_files_sha256": {
+    "answers-blind.csv": "4fecc338e5c99fe3e0de506e895e37be1fa9bcdff6dfc2446584b7f2e0f0414b",
+    "claims-blind.csv": "e1b4f58833e1e02180ef20bb5faec964da1d887fc01cb0413f03e5de717d4606",
+    "calibration-blind.csv": "eeca298ed128ba440860b5d5a0ea7250ec2351d46a49c30eeefa4c044ed0e3c0"
+  },
+  "counts": {
+    "answers": 24,
+    "claims": 21,
+    "calibration": 16
+  },
+  "statement": "Every human_* column was written empty by this tool. Labels must come from a human annotator who has not opened the key file."
+}

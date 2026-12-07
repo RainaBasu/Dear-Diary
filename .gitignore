@@ -11,3 +11,5 @@ data/
 .DS_Store
 venv/
 .venv/
+memory-search/.cache/
+memory-search/reports/
