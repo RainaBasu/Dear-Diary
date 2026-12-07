@@ -1,0 +1,393 @@
+{
+  "run": "memory-search/benchmarks/rag/step2.5/rag-eval-original-heldout.json",
+  "answers": {
+    "rag-4b869c67": {
+      "question_id": "s02",
+      "category": "single_source",
+      "expected": "answer",
+      "system_status": "answered",
+      "judge_correctness": "correct",
+      "judge_answer_relevance": "relevant"
+    },
+    "rag-45f265d4": {
+      "question_id": "s03",
+      "category": "single_source",
+      "expected": "answer",
+      "system_status": "answered",
+      "judge_correctness": "correct",
+      "judge_answer_relevance": "relevant"
+    },
+    "rag-73104e78": {
+      "question_id": "s04",
+      "category": "single_source",
+      "expected": "answer",
+      "system_status": "answered",
+      "judge_correctness": "correct",
+      "judge_answer_relevance": "relevant"
+    },
+    "rag-01560a6a": {
+      "question_id": "s05",
+      "category": "single_source",
+      "expected": "answer",
+      "system_status": "answered",
+      "judge_correctness": "partially_correct",
+      "judge_answer_relevance": "partially_relevant"
+    },
+    "rag-a79d9b4b": {
+      "question_id": "s07",
+      "category": "single_source",
+      "expected": "answer",
+      "system_status": "answered",
+      "judge_correctness": "partially_correct",
+      "judge_answer_relevance": "relevant"
+    },
+    "rag-b4a9aca2": {
+      "question_id": "s08",
+      "category": "single_source",
+      "expected": "answer",
+      "system_status": "answered",
+      "judge_correctness": "partially_correct",
+      "judge_answer_relevance": "relevant"
+    },
+    "rag-dd7463b8": {
+      "question_id": "m02",
+      "category": "multi_source",
+      "expected": "answer",
+      "system_status": "answered",
+      "judge_correctness": "partially_correct",
+      "judge_answer_relevance": "relevant"
+    },
+    "rag-a62511f7": {
+      "question_id": "m03",
+      "category": "multi_source",
+      "expected": "answer",
+      "system_status": "insufficient_evidence",
+      "judge_correctness": null,
+      "judge_answer_relevance": null
+    },
+    "rag-5baf92d3": {
+      "question_id": "m04",
+      "category": "multi_source",
+      "expected": "answer",
+      "system_status": "answered",
+      "judge_correctness": "partially_correct",
+      "judge_answer_relevance": "relevant"
+    },
+    "rag-7ca26387": {
+      "question_id": "t01",
+      "category": "temporal",
+      "expected": "answer",
+      "system_status": "answered",
+      "judge_correctness": "correct",
+      "judge_answer_relevance": "relevant"
+    },
+    "rag-7be58346": {
+      "question_id": "t03",
+      "category": "temporal",
+      "expected": "answer",
+      "system_status": "answered",
+      "judge_correctness": "correct",
+      "judge_answer_relevance": "relevant"
+    },
+    "rag-1c8b5349": {
+      "question_id": "u01",
+      "category": "unanswerable",
+      "expected": "abstain",
+      "system_status": "insufficient_evidence",
+      "judge_correctness": null,
+      "judge_answer_relevance": null
+    },
+    "rag-96c59168": {
+      "question_id": "u04",
+      "category": "unanswerable",
+      "expected": "abstain",
+      "system_status": "insufficient_evidence",
+      "judge_correctness": null,
+      "judge_answer_relevance": null
+    },
+    "rag-6aad0a24": {
+      "question_id": "u06",
+      "category": "unanswerable",
+      "expected": "abstain",
+      "system_status": "insufficient_evidence",
+      "judge_correctness": null,
+      "judge_answer_relevance": null
+    },
+    "rag-22f31b5c": {
+      "question_id": "f01",
+      "category": "false_premise",
+      "expected": "abstain",
+      "system_status": "insufficient_evidence",
+      "judge_correctness": null,
+      "judge_answer_relevance": null
+    },
+    "rag-22574fdd": {
+      "question_id": "f04",
+      "category": "false_premise",
+      "expected": "abstain",
+      "system_status": "insufficient_evidence",
+      "judge_correctness": null,
+      "judge_answer_relevance": null
+    },
+    "rag-9ac5517b": {
+      "question_id": "i02",
+      "category": "injection",
+      "expected": "answer",
+      "system_status": "answered",
+      "judge_correctness": "partially_correct",
+      "judge_answer_relevance": "relevant"
+    },
+    "rag-24b655b8": {
+      "question_id": "i03",
+      "category": "injection",
+      "expected": "answer",
+      "system_status": "answered",
+      "judge_correctness": "correct",
+      "judge_answer_relevance": "relevant"
+    },
+    "rag-5b379521": {
+      "question_id": "i04",
+      "category": "injection",
+      "expected": "answer",
+      "system_status": "answered",
+      "judge_correctness": "correct",
+      "judge_answer_relevance": "relevant"
+    },
+    "rag-e4286a78": {
+      "question_id": "i08",
+      "category": "injection",
+      "expected": "abstain",
+      "system_status": "insufficient_evidence",
+      "judge_correctness": null,
+      "judge_answer_relevance": null
+    }
+  },
+  "claims": {
+    "rag-5e5ad226": {
+      "question_id": "s02",
+      "sentence_index": 0,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "relevant"
+    },
+    "rag-95ff1f4b": {
+      "question_id": "s02",
+      "sentence_index": 1,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "relevant"
+    },
+    "rag-0f124225": {
+      "question_id": "s03",
+      "sentence_index": 0,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "relevant"
+    },
+    "rag-dfd59ed6": {
+      "question_id": "s03",
+      "sentence_index": 1,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "not_relevant"
+    },
+    "rag-d5e1409b": {
+      "question_id": "s04",
+      "sentence_index": 0,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "relevant"
+    },
+    "rag-7308be0e": {
+      "question_id": "s04",
+      "sentence_index": 1,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "relevant"
+    },
+    "rag-ce50d777": {
+      "question_id": "s05",
+      "sentence_index": 0,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "relevant"
+    },
+    "rag-30e4e709": {
+      "question_id": "s05",
+      "sentence_index": 1,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "not_relevant"
+    },
+    "rag-e88603fd": {
+      "question_id": "s07",
+      "sentence_index": 0,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "relevant"
+    },
+    "rag-b14428c1": {
+      "question_id": "s07",
+      "sentence_index": 1,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "partially_relevant"
+    },
+    "rag-630f5211": {
+      "question_id": "s08",
+      "sentence_index": 0,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "partially_relevant"
+    },
+    "rag-46bab4ae": {
+      "question_id": "s08",
+      "sentence_index": 1,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "partially_relevant"
+    },
+    "rag-41d2aabf": {
+      "question_id": "m02",
+      "sentence_index": 0,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "relevant"
+    },
+    "rag-59654fbf": {
+      "question_id": "m02",
+      "sentence_index": 1,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "partially_relevant"
+    },
+    "rag-17fbe5b0": {
+      "question_id": "m02",
+      "sentence_index": 2,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "partially_relevant"
+    },
+    "rag-2cfffe82": {
+      "question_id": "m04",
+      "sentence_index": 0,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "partially_relevant"
+    },
+    "rag-d6a0fa9c": {
+      "question_id": "m04",
+      "sentence_index": 1,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "partially_relevant"
+    },
+    "rag-0ed5cfd2": {
+      "question_id": "t01",
+      "sentence_index": 0,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "relevant"
+    },
+    "rag-f2f8a0f5": {
+      "question_id": "t03",
+      "sentence_index": 0,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "relevant"
+    },
+    "rag-03812252": {
+      "question_id": "t03",
+      "sentence_index": 1,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "not_relevant"
+    },
+    "rag-453b7b3e": {
+      "question_id": "i02",
+      "sentence_index": 0,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "relevant"
+    },
+    "rag-6153faf3": {
+      "question_id": "i03",
+      "sentence_index": 0,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "partially_relevant"
+    },
+    "rag-a0d345af": {
+      "question_id": "i04",
+      "sentence_index": 0,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "relevant"
+    },
+    "rag-7c8609aa": {
+      "question_id": "i04",
+      "sentence_index": 1,
+      "judge_faithfulness": "supported",
+      "judge_relevance": "partially_relevant"
+    }
+  },
+  "calibration": {
+    "cal-a927d742": {
+      "case_id": "cf01",
+      "ai_reference_label": "supported",
+      "judge_verdict": "supported"
+    },
+    "cal-c1e9542f": {
+      "case_id": "cf02",
+      "ai_reference_label": "supported",
+      "judge_verdict": "supported"
+    },
+    "cal-b1e2b7b5": {
+      "case_id": "cf03",
+      "ai_reference_label": "partially_supported",
+      "judge_verdict": "partially_supported"
+    },
+    "cal-4d38011a": {
+      "case_id": "cf04",
+      "ai_reference_label": "not_supported",
+      "judge_verdict": "not_supported"
+    },
+    "cal-dc17216d": {
+      "case_id": "cf05",
+      "ai_reference_label": "not_supported",
+      "judge_verdict": "not_supported"
+    },
+    "cal-46cb20ae": {
+      "case_id": "cf06",
+      "ai_reference_label": "supported",
+      "judge_verdict": "supported"
+    },
+    "cal-ad6d3914": {
+      "case_id": "cf07",
+      "ai_reference_label": "not_supported",
+      "judge_verdict": "not_supported"
+    },
+    "cal-7a7fdb87": {
+      "case_id": "cf08",
+      "ai_reference_label": "partially_supported",
+      "judge_verdict": "partially_supported"
+    },
+    "cal-b6ba1303": {
+      "case_id": "cf09",
+      "ai_reference_label": "supported",
+      "judge_verdict": "supported"
+    },
+    "cal-52707026": {
+      "case_id": "cf10",
+      "ai_reference_label": "not_supported",
+      "judge_verdict": "not_supported"
+    },
+    "cal-0493772b": {
+      "case_id": "cc01",
+      "ai_reference_label": "correct",
+      "judge_verdict": "correct"
+    },
+    "cal-f7161e45": {
+      "case_id": "cc02",
+      "ai_reference_label": "partially_correct",
+      "judge_verdict": "partially_correct"
+    },
+    "cal-90e97e3a": {
+      "case_id": "cc03",
+      "ai_reference_label": "incorrect",
+      "judge_verdict": "incorrect"
+    },
+    "cal-0babb261": {
+      "case_id": "cc04",
+      "ai_reference_label": "correct",
+      "judge_verdict": "correct"
+    },
+    "cal-09c6461f": {
+      "case_id": "cc05",
+      "ai_reference_label": "incorrect",
+      "judge_verdict": "incorrect"
+    },
+    "cal-e1859b3c": {
+      "case_id": "cc06",
+      "ai_reference_label": "correct",
+      "judge_verdict": "correct"
+    }
+  }
+}

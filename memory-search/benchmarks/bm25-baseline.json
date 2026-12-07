@@ -1,0 +1,227 @@
+{
+  "mode": "keyword",
+  "corpus": "synthetic-demo",
+  "model": null,
+  "timestamp": "2026-12-04T01:15:40.814Z",
+  "queries": 15,
+  "recall_at_5": 0.5333,
+  "mrr_at_5": 0.6333,
+  "results": [
+    {
+      "id": "q01",
+      "query": "feeling like a stranger after moving",
+      "recall_at_5": 0,
+      "reciprocal_rank_at_5": 0,
+      "relevant": [
+        "entry:101",
+        "page:201"
+      ],
+      "returned": [
+        "entry:109",
+        "page:213",
+        "entry:102",
+        "entry:115",
+        "page:211"
+      ]
+    },
+    {
+      "id": "q02",
+      "query": "what made a new neighborhood feel like home",
+      "recall_at_5": 1,
+      "reciprocal_rank_at_5": 1,
+      "relevant": [
+        "entry:102",
+        "page:201"
+      ],
+      "returned": [
+        "entry:102",
+        "entry:116",
+        "entry:112",
+        "entry:110",
+        "page:201"
+      ]
+    },
+    {
+      "id": "q03",
+      "query": "an unexpected adventure after getting lost",
+      "recall_at_5": 0.5,
+      "reciprocal_rank_at_5": 1,
+      "relevant": [
+        "entry:105",
+        "page:209"
+      ],
+      "returned": [
+        "page:209"
+      ]
+    },
+    {
+      "id": "q04",
+      "query": "how did I handle stress before speaking in public",
+      "recall_at_5": 0,
+      "reciprocal_rank_at_5": 0,
+      "relevant": [
+        "entry:106",
+        "entry:114"
+      ],
+      "returned": [
+        "page:208"
+      ]
+    },
+    {
+      "id": "q05",
+      "query": "friendship requires hard conversations",
+      "recall_at_5": 0.5,
+      "reciprocal_rank_at_5": 1,
+      "relevant": [
+        "entry:109",
+        "page:204"
+      ],
+      "returned": [
+        "page:204"
+      ]
+    },
+    {
+      "id": "q06",
+      "query": "learning to relax without feeling guilty",
+      "recall_at_5": 0,
+      "reciprocal_rank_at_5": 0,
+      "relevant": [
+        "entry:104",
+        "page:205",
+        "intention:302"
+      ],
+      "returned": [
+        "page:201",
+        "entry:109",
+        "intention:301",
+        "page:213",
+        "page:209"
+      ]
+    },
+    {
+      "id": "q07",
+      "query": "a cozy pasta dinner with herbs and cheese",
+      "recall_at_5": 1,
+      "reciprocal_rank_at_5": 1,
+      "relevant": [
+        "recipe:401"
+      ],
+      "returned": [
+        "recipe:401",
+        "entry:103",
+        "recipe:404",
+        "entry:110",
+        "entry:116"
+      ]
+    },
+    {
+      "id": "q08",
+      "query": "visiting the sea on a weekend trip",
+      "recall_at_5": 1,
+      "reciprocal_rank_at_5": 0.5,
+      "relevant": [
+        "entry:112"
+      ],
+      "returned": [
+        "entry:104",
+        "entry:112"
+      ]
+    },
+    {
+      "id": "q09",
+      "query": "feeling overwhelmed by too many obligations",
+      "recall_at_5": 1,
+      "reciprocal_rank_at_5": 1,
+      "relevant": [
+        "entry:111",
+        "page:212"
+      ],
+      "returned": [
+        "entry:111",
+        "page:212",
+        "entry:109",
+        "page:205",
+        "page:213"
+      ]
+    },
+    {
+      "id": "q10",
+      "query": "recovering after a failed plan",
+      "recall_at_5": 0.5,
+      "reciprocal_rank_at_5": 1,
+      "relevant": [
+        "entry:117",
+        "entry:107"
+      ],
+      "returned": [
+        "entry:117"
+      ]
+    },
+    {
+      "id": "q11",
+      "query": "a fresh start when the leaves turn orange",
+      "recall_at_5": 1,
+      "reciprocal_rank_at_5": 1,
+      "relevant": [
+        "entry:115"
+      ],
+      "returned": [
+        "entry:115",
+        "recipe:401"
+      ]
+    },
+    {
+      "id": "q12",
+      "query": "being kind instead of reacting immediately",
+      "recall_at_5": 0,
+      "reciprocal_rank_at_5": 0,
+      "relevant": [
+        "page:208",
+        "intention:301"
+      ],
+      "returned": [
+        "entry:109",
+        "entry:113",
+        "page:204",
+        "page:211",
+        "intention:302"
+      ]
+    },
+    {
+      "id": "q13",
+      "query": "baking something sweet with apples",
+      "recall_at_5": 1,
+      "reciprocal_rank_at_5": 1,
+      "relevant": [
+        "recipe:404"
+      ],
+      "returned": [
+        "recipe:404",
+        "page:204"
+      ]
+    },
+    {
+      "id": "q14",
+      "query": "finding calm during the sound of a storm",
+      "recall_at_5": 0,
+      "reciprocal_rank_at_5": 0,
+      "relevant": [
+        "entry:108"
+      ],
+      "returned": []
+    },
+    {
+      "id": "q15",
+      "query": "uncertainty about job applications",
+      "recall_at_5": 0.5,
+      "reciprocal_rank_at_5": 1,
+      "relevant": [
+        "page:206",
+        "entry:114"
+      ],
+      "returned": [
+        "page:206"
+      ]
+    }
+  ]
+}

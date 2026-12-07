@@ -50,6 +50,10 @@
               <img class="rooms-art" src="art/sankalpa.png" alt="Watercolour sprout and intention scroll" />
               <span>Sankalpa</span>
             </button>
+            <button class="rooms-item" role="menuitem" type="button" data-view="nudges">
+              <img class="rooms-art" src="art/nudges-bell.png" alt="Watercolour bell with a pink lotus" />
+              <span>Little Nudges</span>
+            </button>
             <div class="rooms-divider" role="separator"></div>
             <p class="rooms-group" aria-hidden="true">Collections</p>
             <button class="rooms-item" role="menuitem" type="button" data-view="polaroids">
@@ -60,10 +64,29 @@
               <img class="rooms-art" src="art/dearly-kept.png" alt="Watercolour green book" />
               <span>Dearly Kept</span>
             </button>
+            <button class="rooms-item" role="menuitem" type="button" data-view="recipes">
+              <img class="rooms-art" src="art/recipes-to-love.png" alt="Watercolour recipe book with a lotus, a tea bowl and a strawberry spoon" />
+              <span>Recipes to Love</span>
+            </button>
           </div>
         </div>
       </nav>
+      <div class="nudge-bell-wrap">
+        <button id="nudgeBell" class="nudge-bell" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="nudgePanel" aria-label="Little Nudges">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a6 6 0 0 0-6 6v4.2L4.3 16a.8.8 0 0 0 .6 1.3h14.2a.8.8 0 0 0 .6-1.3L18 13.2V9a6 6 0 0 0-6-6zm0 18a2.5 2.5 0 0 0 2.4-1.8h-4.8A2.5 2.5 0 0 0 12 21z"/></svg>
+          <span id="nudgeCount" class="nudge-count" hidden>0</span>
+        </button>
+        <div id="nudgePanel" class="nudge-panel" role="region" aria-label="Little Nudges" hidden>
+          <div class="nudge-panel-head">
+            <p class="nudge-panel-title">Little Nudges</p>
+            <p class="nudge-panel-sub">For the things worth remembering.</p>
+          </div>
+          <div id="nudgePanelList"></div>
+        </div>
+      </div>
     </header>
+    <div id="nudgeStack" class="nudge-stack" role="region" aria-label="Nudges"></div>
+    <p id="nudgeLive" class="visually-hidden" role="status" aria-live="polite"></p>
 
     <div class="workspace">
       <!-- Left: section switcher, search and list -->
@@ -296,6 +319,156 @@
           <h3 class="intention-heading">Your intentions</h3>
           <ul id="intentionList" class="intention-list"></ul>
         </div>
+        <!-- Recipes to Love: a personal cookbook -->
+        <div class="stage-view recipes-stage" data-stage="recipes" hidden>
+          <header class="stage-head recipes-head">
+            <h2>Recipes to Love</h2>
+            <p class="recipes-subtitle">From my little kitchen, with love.</p>
+          </header>
+
+          <section id="recipeListView" class="recipes-list-view" aria-label="Saved recipes">
+            <div class="recipes-toolbar">
+              <label class="recipes-search">
+                <span class="visually-hidden">Search recipes</span>
+                <input id="recipeSearch" type="search" maxlength="120" placeholder="Search by name, ingredient or cuisine" />
+              </label>
+              <label class="recipes-sort">
+                <span class="visually-hidden">Sort recipes</span>
+                <select id="recipeSort">
+                  <option value="recent">Most recently added</option>
+                  <option value="alpha">Alphabetical</option>
+                  <option value="favorites">Favourites first</option>
+                </select>
+              </label>
+              <button id="recipeNew" class="btn btn-red" type="button">+ New recipe</button>
+            </div>
+            <div id="recipeFilters" class="recipes-filters" role="group" aria-label="Filter by category"></div>
+            <p id="recipeCount" class="recipes-count" aria-live="polite"></p>
+            <div id="recipeGrid" class="recipes-grid"></div>
+          </section>
+
+          <section id="recipeDetailView" class="recipe-detail" hidden aria-live="polite"></section>
+
+          <section id="recipeEditView" class="recipe-edit" hidden>
+            <form id="recipeForm" class="recipe-form" novalidate>
+              <h3 id="recipeFormHeading" class="recipe-form-title">New recipe</h3>
+              <div class="recipe-form-grid">
+                <label class="rf-field rf-wide">Recipe title
+                  <input id="rfTitle" type="text" maxlength="200" />
+                </label>
+                <label class="rf-field rf-wide">Description
+                  <textarea id="rfDescription" rows="2" maxlength="2000"></textarea>
+                </label>
+                <label class="rf-field">Category
+                  <select id="rfCategory">
+                    <option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snacks</option>
+                    <option>Desserts</option><option>Drinks</option><option>Other</option>
+                  </select>
+                </label>
+                <label class="rf-field">Cuisine <span class="rf-optional">(optional)</span>
+                  <input id="rfCuisine" type="text" maxlength="80" />
+                </label>
+                <label class="rf-field">Preparation time, minutes
+                  <input id="rfPrep" type="number" min="0" max="10000" step="1" inputmode="numeric" />
+                </label>
+                <label class="rf-field">Cooking time, minutes
+                  <input id="rfCook" type="number" min="0" max="10000" step="1" inputmode="numeric" />
+                </label>
+                <label class="rf-field">Original servings
+                  <input id="rfServings" type="number" min="0.25" max="1000" step="any" inputmode="decimal" />
+                </label>
+                <label class="rf-field rf-check">
+                  <input id="rfFavorite" type="checkbox" /> A personal favourite
+                </label>
+              </div>
+
+              <fieldset class="rf-fieldset">
+                <legend>Ingredients</legend>
+                <p class="rf-hint">Write amounts as numbers, fractions or decimals (1 1/2, 0.25) so serving sizes can be scaled. Words such as "a pinch" stay as written.</p>
+                <div id="rfIngredients" class="rf-rows"></div>
+                <button id="rfAddIngredient" class="btn btn-ghost btn-small" type="button">+ Add ingredient</button>
+              </fieldset>
+
+              <fieldset class="rf-fieldset">
+                <legend>Step by step</legend>
+                <div id="rfSteps" class="rf-rows"></div>
+                <button id="rfAddStep" class="btn btn-ghost btn-small" type="button">+ Add step</button>
+              </fieldset>
+
+              <fieldset class="rf-fieldset">
+                <legend>Photograph <span class="rf-optional">(optional)</span></legend>
+                <div class="rf-photo">
+                  <div id="rfPhotoPreview" class="rf-photo-preview"></div>
+                  <div class="rf-photo-actions">
+                    <label class="btn btn-ghost btn-small rf-file">Choose a photograph
+                      <input id="rfPhoto" type="file" accept="image/*" />
+                    </label>
+                    <button id="rfRemovePhoto" class="btn btn-ghost btn-small" type="button">Remove photograph</button>
+                  </div>
+                </div>
+              </fieldset>
+
+              <div class="recipe-form-grid">
+                <label class="rf-field rf-wide">Source <span class="rf-optional">(a name or a web link, optional)</span>
+                  <input id="rfSource" type="text" maxlength="500" placeholder="Grandma, a cookbook, or a web address" />
+                </label>
+                <label class="rf-field rf-wide">Personal notes and substitutions
+                  <textarea id="rfNotes" rows="3" maxlength="4000"></textarea>
+                </label>
+              </div>
+
+              <div class="recipe-form-actions">
+                <button id="rfSave" class="btn btn-red" type="submit">Save recipe</button>
+                <button id="rfCancel" class="btn btn-ghost" type="button">Cancel</button>
+                <button id="rfDelete" class="btn btn-ghost rf-danger" type="button" hidden>Delete recipe</button>
+                <p id="rfMsg" class="hint" role="status"></p>
+              </div>
+            </form>
+          </section>
+
+          <div id="cookMode" class="cook-mode" role="dialog" aria-modal="true" aria-labelledby="cookTitle" hidden></div>
+        </div>
+
+        <!-- Little Nudges -->
+        <div class="stage-view" data-stage="nudges" hidden>
+          <header class="stage-head">
+            <h2>Little Nudges</h2>
+            <p class="nudge-subtitle">For the things worth remembering.</p>
+          </header>
+          <div class="nudge-layout">
+            <form id="nudgeForm" class="nudge-form" novalidate>
+              <h3 id="nudgeFormHeading" class="marginalia-subhead">Set a nudge</h3>
+              <label class="nudge-field">What should I remember?
+                <input id="nudgeTitle" type="text" maxlength="200" placeholder="Call Mum back" />
+              </label>
+              <label class="nudge-field">A note <span class="nudge-optional">(optional)</span>
+                <textarea id="nudgeNote" maxlength="2000" rows="3" placeholder="Anything you want to keep in mind"></textarea>
+              </label>
+              <div class="nudge-when">
+                <label class="nudge-field">Date <input id="nudgeDate" type="date" /></label>
+                <label class="nudge-field">Time <input id="nudgeTime" type="time" /></label>
+              </div>
+              <label class="nudge-field">Repeat
+                <select id="nudgeRepeat">
+                  <option value="none">Once</option>
+                  <option value="daily">Every day</option>
+                  <option value="weekly">Every week</option>
+                  <option value="monthly">Every month</option>
+                </select>
+              </label>
+              <div class="nudge-form-actions">
+                <button id="nudgeSubmit" class="btn btn-red" type="submit">Set nudge</button>
+                <button id="nudgeCancel" class="btn btn-ghost" type="button" hidden>Cancel edit</button>
+                <p id="nudgeFormMsg" class="hint" role="status"></p>
+              </div>
+            </form>
+            <div class="nudge-list-wrap">
+              <h3 class="marginalia-subhead">Your nudges</h3>
+              <ul id="nudgeList" class="nudge-list"></ul>
+            </div>
+          </div>
+        </div>
+
         <!-- The Polaroid Parlour -->
         <div class="stage-view" data-stage="polaroids" hidden>
           <header class="stage-head">

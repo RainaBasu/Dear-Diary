@@ -13,7 +13,7 @@
   };
 
   // Feature pages that share the full-width panel.
-  const FEATURE_VIEWS = ['garden', 'jar', 'weather', 'passport', 'letters', 'sankalpa', 'polaroids', 'dearly'];
+  const FEATURE_VIEWS = ['garden', 'jar', 'weather', 'passport', 'letters', 'sankalpa', 'polaroids', 'dearly', 'nudges', 'recipes'];
   const MOODS = {
     sun: { emoji: '☀️', label: 'Sun-Kissed' },
     cloud: { emoji: '☁️', label: 'Softly Clouded' },
@@ -395,8 +395,10 @@
 
   function fillEditor(item) {
     state.currentId = item ? item._id : null;
+    stashComposerDraft();
     state.marginaliaOpen = false;
     state.noteSource = null;
+    els.noteInput.value = '';
     applyView();
     syncNoteButton();
     els.deleteBtn.hidden = !item;
@@ -431,7 +433,7 @@
   }
 
   async function openItem(id) {
-    if (state.dirty && !confirm('You have unsaved changes. Leave without saving?')) return;
+    if (!canLeaveView()) return;
     try {
       const item = await api(`${baseUrl()}/${id}`);
       fillEditor(item);
@@ -451,7 +453,7 @@
   // Moves between The Daybook and the Other Pages sections.
   async function switchView(view, section = state.section) {
     if (view === state.view && section === state.section) return;
-    if (state.dirty && !confirm('You have unsaved changes. Leave without saving?')) return;
+    if (!canLeaveView()) return;
     state.view = view;
     state.section = section;
     els.search.value = '';
@@ -462,7 +464,7 @@
   // Opens one of the feature pages in the full-width panel.
   async function showFeature(view) {
     if (view === state.view) return;
-    if (state.dirty && !confirm('You have unsaved changes. Leave without saving?')) return;
+    if (!canLeaveView()) return;
     setDirty(false);
     state.view = view;
     applyView();
@@ -583,6 +585,8 @@
     try {
       await api(`${baseUrl()}/${state.currentId}`, { method: 'DELETE' });
       setStatus('Deleted', 'ok');
+      els.noteInput.value = '';
+      noteDrafts.delete(sourceKey(noteSourceType(), state.currentId));
       fillEditor(null);
       await loadList();
       await loadAll();
@@ -595,6 +599,24 @@
   // Notes live in their own table, so the original text is never changed.
   // The editor is only hidden while notes are open, so unsaved edits are kept.
   const noteSourceType = () => (inDaybook() ? 'entry' : 'page');
+
+  // Unfinished notes are kept per entry or page, so they never carry over to another one.
+  // Inline note edits are kept per note. Nothing is discarded silently.
+  const noteDrafts = new Map();
+  const sourceKey = (type, id) => `${type}:${id}`;
+
+  function stashComposerDraft() {
+    if (!state.noteSource) return;
+    const key = sourceKey(state.noteSource.type, state.noteSource.id);
+    const text = els.noteInput.value;
+    if (text.trim()) noteDrafts.set(key, text);
+    else noteDrafts.delete(key);
+  }
+
+  function hasUnfinishedNotes() {
+    stashComposerDraft();
+    return [...noteDrafts.values()].some((text) => text.trim());
+  }
 
   function syncNoteButton() {
     const saved = Boolean(state.currentId);
@@ -620,6 +642,7 @@
     }
     state.noteSource = source;
     state.marginaliaOpen = true;
+    els.noteInput.value = noteDrafts.get(sourceKey(source.type, source.id)) || '';
     renderMarginaliaPage(saved);
     applyView();
     els.noteBtn.setAttribute('aria-expanded', 'true');
@@ -630,8 +653,10 @@
 
   function closeMarginalia() {
     if (!state.marginaliaOpen) return;
+    stashComposerDraft();
     state.marginaliaOpen = false;
     state.noteSource = null;
+    els.noteInput.value = '';
     applyView();
     els.noteBtn.setAttribute('aria-expanded', 'false');
     els.noteBtn.focus();
@@ -693,8 +718,10 @@
 
   function startNoteEdit(note, textEl, actions) {
     const box = el('textarea', 'body-input note-input');
-    box.value = note.text;
+    const editKey = `note:${note.id}`;
+    box.value = noteDrafts.has(editKey) ? noteDrafts.get(editKey) : note.text;
     box.maxLength = 5000;
+    box.addEventListener('input', () => noteDrafts.set(editKey, box.value));
     const bar = el('div', 'note-form-actions');
     const saveBtn = el('button', 'btn btn-small btn-red', 'Save');
     const cancelBtn = el('button', 'btn btn-small btn-ghost', 'Cancel');
@@ -705,7 +732,11 @@
     actions.replaceWith(bar);
     box.focus();
 
-    cancelBtn.addEventListener('click', () => loadNotes());
+    cancelBtn.addEventListener('click', () => {
+      if (box.value !== note.text && !confirm('Discard the changes to this note?')) return;
+      noteDrafts.delete(editKey);
+      loadNotes();
+    });
     saveBtn.addEventListener('click', async () => {
       const text = box.value.trim();
       if (!text) {
@@ -715,6 +746,7 @@
       saveBtn.disabled = true;
       try {
         await api(`/api/annotations/${note.id}`, { method: 'PUT', body: JSON.stringify({ text }) });
+        noteDrafts.delete(editKey);
         noteMessage('Note updated', 'ok');
         await loadNotes();
       } catch (err) {
@@ -769,6 +801,1218 @@
       return;
     }
     if (FEATURE_VIEWS.includes(state.view)) renderStage();
+  }
+
+  // ---------- Little Nudges: in-app reminders ----------
+  // Shown inside the app only. Nothing appears while the site is closed.
+  // Times are worked out here in this device's timezone and sent with their UTC equivalent.
+  const nudgeEls = {
+    bell: document.getElementById('nudgeBell'),
+    count: document.getElementById('nudgeCount'),
+    panel: document.getElementById('nudgePanel'),
+    panelList: document.getElementById('nudgePanelList'),
+    stack: document.getElementById('nudgeStack'),
+    live: document.getElementById('nudgeLive'),
+    form: document.getElementById('nudgeForm'),
+    heading: document.getElementById('nudgeFormHeading'),
+    title: document.getElementById('nudgeTitle'),
+    note: document.getElementById('nudgeNote'),
+    date: document.getElementById('nudgeDate'),
+    time: document.getElementById('nudgeTime'),
+    repeat: document.getElementById('nudgeRepeat'),
+    submit: document.getElementById('nudgeSubmit'),
+    cancel: document.getElementById('nudgeCancel'),
+    msg: document.getElementById('nudgeFormMsg'),
+    list: document.getElementById('nudgeList'),
+  };
+  const nudgeState = { reminders: [], completed: [], editingId: null, shown: new Set() };
+  const NUDGE_REPEAT_LABEL = { none: 'Once', daily: 'Every day', weekly: 'Every week', monthly: 'Every month' };
+  const MAX_TOASTS = 3;
+
+  const nudgePad = (n) => String(n).padStart(2, '0');
+  const localKeyOf = (date) => `${date.getFullYear()}-${nudgePad(date.getMonth() + 1)}-${nudgePad(date.getDate())} ${nudgePad(date.getHours())}:${nudgePad(date.getMinutes())}`;
+  // A snoozed nudge is due at its snooze time; otherwise at its scheduled time.
+  const dueKeyOf = (r) => r.snoozedUntil || r.dueAt;
+  const isDueNow = (r) => r.status === 'pending' && Date.parse(dueKeyOf(r)) <= Date.now();
+  const byDueKey = (a, b) => Date.parse(dueKeyOf(a)) - Date.parse(dueKeyOf(b));
+
+  function formatNudgeWhen(iso) {
+    return new Date(Date.parse(iso)).toLocaleString(undefined, {
+      weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+    });
+  }
+
+  // The next time a repeating nudge falls due after `afterMs`, keeping the same wall-clock time.
+  // Monthly nudges set for the 29th to 31st fall on the last day of shorter months.
+  function nextOccurrence(dueLocal, recurrence, afterMs) {
+    const [datePart, timePart] = dueLocal.split(' ');
+    const [y, m, d] = datePart.split('-').map(Number);
+    const [hh, mm] = timePart.split(':').map(Number);
+    const at = (k) => {
+      if (recurrence === 'daily') return new Date(y, m - 1, d + k, hh, mm);
+      if (recurrence === 'weekly') return new Date(y, m - 1, d + 7 * k, hh, mm);
+      const first = new Date(y, m - 1 + k, 1);
+      const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+      return new Date(first.getFullYear(), first.getMonth(), Math.min(d, lastDay), hh, mm);
+    };
+    let k = 1;
+    let candidate = at(k);
+    while (candidate.getTime() <= afterMs && k < 100000) {
+      k += 1;
+      candidate = at(k);
+    }
+    return candidate;
+  }
+
+  function announceNudge(text) {
+    nudgeEls.live.textContent = '';
+    window.setTimeout(() => { nudgeEls.live.textContent = text; }, 60);
+  }
+
+  async function loadNudges() {
+    try {
+      const data = await api('/api/reminders');
+      nudgeState.reminders = data.reminders;
+      nudgeState.completed = data.completed;
+    } catch (err) {
+      setStatus(err.message, 'error');
+      return;
+    }
+    renderNudgeBell();
+    renderNudgeList();
+    if (!nudgeEls.panel.hidden) renderNudgePanel();
+    checkDueNudges();
+  }
+
+  function replaceNudge(updated) {
+    const index = nudgeState.reminders.findIndex((r) => r.id === updated.id);
+    if (index >= 0) nudgeState.reminders[index] = updated;
+    else nudgeState.reminders.push(updated);
+  }
+
+  function renderNudgeBell() {
+    const pending = nudgeState.reminders.filter((r) => r.status === 'pending');
+    const dueCount = pending.filter(isDueNow).length;
+    nudgeEls.count.hidden = pending.length === 0;
+    nudgeEls.count.textContent = pending.length > 99 ? '99+' : String(pending.length);
+    nudgeEls.bell.setAttribute('aria-label',
+      `Little Nudges, ${pending.length} pending${dueCount ? `, ${dueCount} due now` : ''}`);
+  }
+
+  function setNudgePanel(open) {
+    nudgeEls.panel.hidden = !open;
+    nudgeEls.bell.setAttribute('aria-expanded', String(open));
+    if (open) renderNudgePanel();
+  }
+
+  function nudgeRowElement(r, actions) {
+    const cls = r.status === 'done' ? 'nudge-item is-done' : (isDueNow(r) ? 'nudge-item is-due' : 'nudge-item');
+    const row = el('li', cls);
+    const text = el('div', 'nudge-item-text');
+    let when;
+    if (r.status === 'done') when = `Done ${formatNudgeWhen(r.completedAt)}`;
+    else when = `${isDueNow(r) ? 'Due now · ' : ''}${formatNudgeWhen(dueKeyOf(r))}${r.snoozedUntil ? ' (snoozed)' : ''}`;
+    text.append(el('p', 'nudge-item-title', r.title), el('p', 'nudge-item-when', when));
+    if (r.note) text.append(el('p', 'nudge-item-note', r.note));
+    if (r.status === 'pending' && r.recurrence !== 'none') {
+      text.append(el('p', 'nudge-item-repeat', NUDGE_REPEAT_LABEL[r.recurrence]));
+    }
+    row.append(text, actions);
+    return row;
+  }
+
+  function renderNudgeList() {
+    nudgeEls.list.replaceChildren();
+    const sorted = [...nudgeState.reminders].sort((a, b) => {
+      if (a.status !== b.status) return a.status === 'pending' ? -1 : 1;
+      return byDueKey(a, b);
+    });
+    if (!sorted.length) {
+      nudgeEls.list.append(el('li', 'note', 'No nudges yet. Set one with the form, and it will appear here.'));
+      return;
+    }
+    for (const r of sorted) {
+      const actions = el('div', 'nudge-actions');
+      if (r.status === 'pending') {
+        const edit = el('button', 'btn btn-small btn-ghost', 'Edit');
+        const done = el('button', 'btn btn-small btn-red', 'Done');
+        edit.type = 'button';
+        done.type = 'button';
+        edit.addEventListener('click', () => startNudgeEdit(r));
+        done.addEventListener('click', () => completeNudge(r, null));
+        actions.append(edit, done);
+      }
+      const del = el('button', 'btn btn-small btn-ghost', 'Delete');
+      del.type = 'button';
+      del.addEventListener('click', () => deleteNudge(r));
+      actions.append(del);
+      nudgeEls.list.append(nudgeRowElement(r, actions));
+    }
+  }
+
+  function renderNudgePanel() {
+    nudgeEls.panelList.replaceChildren();
+    const waiting = nudgeState.reminders.filter((r) => r.status === 'pending').sort(byDueKey);
+    nudgeEls.panelList.append(el('p', 'nudge-panel-heading', 'Waiting'));
+    if (!waiting.length) nudgeEls.panelList.append(el('p', 'nudge-empty', 'Nothing is waiting. Enjoy the quiet.'));
+    const waitingList = el('ul', 'nudge-rows');
+    for (const r of waiting) {
+      const done = el('button', 'btn btn-small btn-red', 'Done');
+      done.type = 'button';
+      done.addEventListener('click', () => completeNudge(r, null));
+      waitingList.append(nudgeRowElement(r, done));
+    }
+    nudgeEls.panelList.append(waitingList);
+
+    nudgeEls.panelList.append(el('p', 'nudge-panel-heading', 'Recently done'));
+    if (!nudgeState.completed.length) {
+      nudgeEls.panelList.append(el('p', 'nudge-empty', 'Nudges you finish will gather here.'));
+    }
+    const doneList = el('ul', 'nudge-rows');
+    for (const c of nudgeState.completed) {
+      const text = el('div', 'nudge-item-text');
+      text.append(el('p', 'nudge-item-title', c.title), el('p', 'nudge-item-when', `Done ${formatNudgeWhen(c.completedAt)}`));
+      const row = el('li', 'nudge-item is-done');
+      row.append(text);
+      doneList.append(row);
+    }
+    nudgeEls.panelList.append(doneList);
+  }
+
+  // Shows due nudges as small cards, at most MAX_TOASTS at a time. The rest wait quietly in the bell.
+  function checkDueNudges() {
+    const due = nudgeState.reminders
+      .filter((r) => isDueNow(r) && r.notifiedFor !== dueKeyOf(r) && !nudgeState.shown.has(`${r.id}|${dueKeyOf(r)}`))
+      .sort(byDueKey);
+    const room = Math.max(0, MAX_TOASTS - nudgeEls.stack.children.length);
+    // Nudges beyond the room left wait in the bell and show once a card is closed.
+    due.slice(0, room).forEach(showNudgeToast);
+    renderNudgeBell();
+  }
+
+  // Records on the server that this due time has been shown, so a reload does not show it again.
+  async function markNotified(r) {
+    const key = dueKeyOf(r);
+    nudgeState.shown.add(`${r.id}|${key}`);
+    r.notifiedFor = key;
+    try {
+      await api(`/api/reminders/${r.id}/notified`, { method: 'POST', body: JSON.stringify({ key }) });
+    } catch (err) {
+      setStatus(err.message, 'error');
+    }
+  }
+
+  function showNudgeToast(r) {
+    const card = el('section', 'nudge-toast');
+    card.dataset.id = String(r.id);
+    card.setAttribute('aria-label', `Nudge: ${r.title}`);
+    const head = el('div', 'nudge-toast-head');
+    head.append(el('span', 'nudge-toast-kicker', 'A little nudge'), el('span', 'nudge-toast-when', formatNudgeWhen(dueKeyOf(r))));
+    card.append(head, el('p', 'nudge-toast-title', r.title));
+    if (r.note) card.append(el('p', 'nudge-toast-note', r.note));
+
+    const actions = el('div', 'nudge-toast-actions');
+    const done = el('button', 'btn btn-small btn-red', 'Done');
+    const snooze = el('button', 'btn btn-small btn-ghost', 'Snooze');
+    const dismiss = el('button', 'btn btn-small btn-ghost', 'Dismiss');
+    done.type = 'button';
+    snooze.type = 'button';
+    dismiss.type = 'button';
+    snooze.setAttribute('aria-expanded', 'false');
+
+    const options = el('div', 'nudge-snooze');
+    options.hidden = true;
+    const choices = [
+      ['10 minutes', () => Date.now() + 10 * 60 * 1000],
+      ['1 hour', () => Date.now() + 60 * 60 * 1000],
+      ['Tomorrow, 9am', () => {
+        const t = new Date();
+        t.setDate(t.getDate() + 1);
+        t.setHours(9, 0, 0, 0);
+        return t.getTime();
+      }],
+    ];
+    for (const [label, untilFn] of choices) {
+      const choice = el('button', 'btn btn-small btn-ghost', label);
+      choice.type = 'button';
+      choice.addEventListener('click', () => snoozeNudge(r, untilFn(), card));
+      options.append(choice);
+    }
+
+    done.addEventListener('click', () => completeNudge(r, card));
+    snooze.addEventListener('click', () => {
+      options.hidden = !options.hidden;
+      snooze.setAttribute('aria-expanded', String(!options.hidden));
+    });
+    dismiss.addEventListener('click', () => card.remove());
+    actions.append(done, snooze, dismiss);
+    card.append(actions, options);
+    nudgeEls.stack.append(card);
+
+    nudgeEls.bell.classList.remove('is-ringing');
+    void nudgeEls.bell.offsetWidth; // restart the gentle ring if it is already playing
+    nudgeEls.bell.classList.add('is-ringing');
+    markNotified(r);
+  }
+
+  async function snoozeNudge(r, untilMs, card) {
+    try {
+      const updated = await api(`/api/reminders/${r.id}/snooze`, {
+        method: 'POST',
+        body: JSON.stringify({ until: new Date(untilMs).toISOString() }),
+      });
+      replaceNudge(updated);
+      card.remove();
+      announceNudge(`Snoozed until ${formatNudgeWhen(updated.snoozedUntil)}`);
+      renderNudgeBell();
+      renderNudgeList();
+    } catch (err) {
+      setStatus(err.message, 'error');
+    }
+  }
+
+  async function completeNudge(r, card) {
+    const body = {};
+    if (r.recurrence !== 'none') {
+      // Moves a repeating nudge on to its next time, skipping any occurrences that have already passed.
+      const next = nextOccurrence(r.dueLocal, r.recurrence, Date.now());
+      body.nextLocal = localKeyOf(next);
+      body.nextAt = next.toISOString();
+    }
+    try {
+      const updated = await api(`/api/reminders/${r.id}/done`, { method: 'POST', body: JSON.stringify(body) });
+      replaceNudge(updated);
+      if (card) card.remove();
+      announceNudge(updated.status === 'done'
+        ? `${r.title} is done`
+        : `${r.title} is set for ${formatNudgeWhen(updated.dueAt)}`);
+      await loadNudges();
+    } catch (err) {
+      setStatus(err.message, 'error');
+    }
+  }
+
+  async function deleteNudge(r) {
+    if (!confirm(`Delete "${r.title}"? Anything you finished stays in Recently done.`)) return;
+    try {
+      await api(`/api/reminders/${r.id}`, { method: 'DELETE' });
+      nudgeState.reminders = nudgeState.reminders.filter((x) => x.id !== r.id);
+      nudgeEls.stack.querySelectorAll(`[data-id="${r.id}"]`).forEach((n) => n.remove());
+      if (nudgeState.editingId === r.id) resetNudgeForm();
+      renderNudgeBell();
+      renderNudgeList();
+      if (!nudgeEls.panel.hidden) renderNudgePanel();
+      announceNudge('Nudge deleted');
+    } catch (err) {
+      setStatus(err.message, 'error');
+    }
+  }
+
+  function fillDefaultWhen() {
+    const t = new Date();
+    t.setMinutes(0, 0, 0);
+    t.setHours(t.getHours() + 1);
+    nudgeEls.date.value = `${t.getFullYear()}-${nudgePad(t.getMonth() + 1)}-${nudgePad(t.getDate())}`;
+    nudgeEls.time.value = `${nudgePad(t.getHours())}:${nudgePad(t.getMinutes())}`;
+  }
+
+  function resetNudgeForm() {
+    nudgeState.editingId = null;
+    nudgeEls.form.reset();
+    nudgeEls.heading.textContent = 'Set a nudge';
+    nudgeEls.submit.textContent = 'Set nudge';
+    nudgeEls.cancel.hidden = true;
+    nudgeEls.msg.textContent = '';
+    fillDefaultWhen();
+  }
+
+  function startNudgeEdit(r) {
+    nudgeState.editingId = r.id;
+    nudgeEls.title.value = r.title;
+    nudgeEls.note.value = r.note;
+    nudgeEls.date.value = r.dueLocal.slice(0, 10);
+    nudgeEls.time.value = r.dueLocal.slice(11, 16);
+    nudgeEls.repeat.value = r.recurrence;
+    nudgeEls.heading.textContent = 'Edit this nudge';
+    nudgeEls.submit.textContent = 'Save changes';
+    nudgeEls.cancel.hidden = false;
+    nudgeEls.msg.textContent = '';
+    nudgeEls.title.focus();
+    nudgeEls.form.scrollIntoView({ block: 'nearest' });
+  }
+
+  nudgeEls.form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const title = nudgeEls.title.value.trim();
+    const date = nudgeEls.date.value;
+    const time = nudgeEls.time.value;
+    if (!title) {
+      nudgeEls.msg.textContent = 'Give your nudge a title';
+      nudgeEls.title.focus();
+      return;
+    }
+    if (!date || !time) {
+      nudgeEls.msg.textContent = 'Choose a date and time';
+      return;
+    }
+    const [y, m, d] = date.split('-').map(Number);
+    const [hh, mm] = time.split(':').map(Number);
+    const when = new Date(y, m - 1, d, hh, mm);
+    if (Number.isNaN(when.getTime())) {
+      nudgeEls.msg.textContent = 'Choose a date and time';
+      return;
+    }
+    const body = {
+      title,
+      note: nudgeEls.note.value.trim(),
+      dueLocal: `${date} ${time}`,
+      dueAt: when.toISOString(),
+      recurrence: nudgeEls.repeat.value,
+    };
+    const editing = nudgeState.editingId;
+    nudgeEls.submit.disabled = true;
+    try {
+      if (editing) await api(`/api/reminders/${editing}`, { method: 'PUT', body: JSON.stringify(body) });
+      else await api('/api/reminders', { method: 'POST', body: JSON.stringify(body) });
+      resetNudgeForm();
+      announceNudge(editing ? 'Nudge updated' : 'Nudge set');
+      await loadNudges();
+    } catch (err) {
+      nudgeEls.msg.textContent = err.message;
+    } finally {
+      nudgeEls.submit.disabled = false;
+    }
+  });
+  nudgeEls.cancel.addEventListener('click', resetNudgeForm);
+
+  nudgeEls.bell.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setNudgePanel(nudgeEls.panel.hidden);
+  });
+  document.addEventListener('click', (e) => {
+    if (!nudgeEls.panel.hidden && !nudgeEls.panel.contains(e.target) && !nudgeEls.bell.contains(e.target)) {
+      setNudgePanel(false);
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !nudgeEls.panel.hidden) {
+      setNudgePanel(false);
+      nudgeEls.bell.focus();
+    }
+  });
+  nudgeEls.bell.addEventListener('animationend', () => nudgeEls.bell.classList.remove('is-ringing'));
+  resetNudgeForm();
+
+  // ---------- Recipes to Love: a personal cookbook ----------
+  // Recipes live in their own tables. Amounts are stored as numbers where they can be scaled,
+  // and as typed, so "a pinch" or "to taste" is never changed by the serving switch.
+  const RECIPE_CATEGORIES = ['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Desserts', 'Drinks', 'Other'];
+  const RECIPE_SORTS = { recent: 'Most recently added', alpha: 'Alphabetical', favorites: 'Favourites first' };
+  const recipeState = {
+    mode: 'list', // 'list' | 'detail' | 'edit'
+    recipes: [],
+    filters: { q: '', category: 'All', sort: 'recent' },
+    loadToken: 0,
+    current: null, // full recipe shown in the detail page
+    target: null, // servings the detail page is scaled to
+    ingList: null,
+    editId: null,
+    editDirty: false,
+    photo: undefined, // undefined: unchanged, '': removed, data URL: new photograph
+    cookChecked: new Set(),
+    cookReturnFocus: null,
+  };
+  const rEl = (id) => document.getElementById(id);
+  const UNICODE_FRACTIONS = { '½': '1/2', '⅓': '1/3', '⅔': '2/3', '¼': '1/4', '¾': '3/4', '⅛': '1/8', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8' };
+  const FRACTION_STEPS = [[1 / 8, '1/8'], [1 / 4, '1/4'], [1 / 3, '1/3'], [3 / 8, '3/8'], [1 / 2, '1/2'], [5 / 8, '5/8'], [2 / 3, '2/3'], [3 / 4, '3/4'], [7 / 8, '7/8']];
+
+  function recipeEditorDirty() {
+    return recipeState.mode === 'edit' && recipeState.editDirty;
+  }
+
+  // Shared by every "leave this page" action: unsaved diary text or an unsaved recipe both stop it.
+  function canLeaveView() {
+    if (!state.dirty && !recipeEditorDirty()) return true;
+    return confirm('You have unsaved changes. Leave without saving?');
+  }
+
+  // Reads what was typed for an amount. Numbers, fractions and decimals can be scaled; anything else cannot.
+  function parseAmount(raw) {
+    const text = String(raw || '').trim();
+    if (!text) return { quantity: null, quantityText: '' };
+    const norm = text.replace(/[½⅓⅔¼¾⅛⅜⅝⅞]/g, (c) => ` ${UNICODE_FRACTIONS[c]}`).replace(/\s+/g, ' ').trim();
+    const frac = (a, b) => (Number(b) ? Number(a) / Number(b) : NaN);
+    let m = /^(\d+)\s+(\d+)\s*\/\s*(\d+)$/.exec(norm);
+    if (m) return numericAmount(Number(m[1]) + frac(m[2], m[3]), text);
+    m = /^(\d+)\s*\/\s*(\d+)$/.exec(norm);
+    if (m) return numericAmount(frac(m[1], m[2]), text);
+    m = /^(\d*\.?\d+)$/.exec(norm);
+    if (m) return numericAmount(Number(m[1]), text);
+    return { quantity: null, quantityText: text };
+  }
+
+  function numericAmount(value, text) {
+    return Number.isFinite(value) && value >= 0 ? { quantity: value, quantityText: text } : { quantity: null, quantityText: text };
+  }
+
+  // Shows a scaled amount as a tidy fraction (1 1/2, 2/3) and falls back to a decimal for odd values.
+  function formatAmount(n) {
+    if (n === null || n === undefined || !Number.isFinite(n)) return '';
+    if (Math.abs(n - Math.round(n)) < 0.02) return String(Math.round(n));
+    const whole = Math.floor(n);
+    const rem = n - whole;
+    let best = null;
+    let bestDiff = Infinity;
+    for (const step of FRACTION_STEPS) {
+      const diff = Math.abs(rem - step[0]);
+      if (diff < bestDiff) { best = step; bestDiff = diff; }
+    }
+    if (!best || bestDiff > 0.02) return String(Number(n.toFixed(2)));
+    return whole === 0 ? best[1] : `${whole} ${best[1]}`;
+  }
+
+  function scaledAmount(ingredient) {
+    if (ingredient.quantity === null || ingredient.quantity === undefined) return null;
+    return ingredient.quantity * (recipeState.target / recipeState.current.servings);
+  }
+
+  function ingredientText(ingredient) {
+    const amount = scaledAmount(ingredient);
+    const quantity = amount === null ? ingredient.quantityText : formatAmount(amount);
+    return [quantity, ingredient.unit, ingredient.name].filter(Boolean).join(' ');
+  }
+
+  function recipeImageUrl(recipe) {
+    return `/api/recipes/${recipe.id}/image?v=${encodeURIComponent(recipe.updatedAt)}`;
+  }
+
+  function recipeMetaText(recipe) {
+    const parts = [];
+    if (recipe.prepMinutes !== null) parts.push(`Prep ${recipe.prepMinutes} min`);
+    if (recipe.cookMinutes !== null) parts.push(`Cook ${recipe.cookMinutes} min`);
+    parts.push(`Serves ${formatAmount(recipe.servings)}`);
+    return parts.join(' · ');
+  }
+
+  function formatCookDate(day) {
+    return new Date(`${day}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function showRecipePane(mode) {
+    recipeState.mode = mode;
+    rEl('recipeListView').hidden = mode !== 'list';
+    rEl('recipeDetailView').hidden = mode !== 'detail';
+    rEl('recipeEditView').hidden = mode !== 'edit';
+    const shown = { list: 'recipeListView', detail: 'recipeDetailView', edit: 'recipeEditView' }[mode];
+    rEl(shown).scrollIntoView({ block: 'start' });
+  }
+
+  function renderRecipesStage() {
+    if (recipeState.mode !== 'list' && !recipeEditorDirty()) showRecipePane('list');
+    loadRecipes();
+  }
+
+  async function loadRecipes() {
+    const token = ++recipeState.loadToken;
+    const f = recipeState.filters;
+    const params = new URLSearchParams({ q: f.q, category: f.category, sort: f.sort });
+    let list;
+    try {
+      list = await api(`/api/recipes?${params}`);
+    } catch (err) {
+      setStatus(err.message, 'error');
+      return;
+    }
+    if (token !== recipeState.loadToken) return;
+    recipeState.recipes = list;
+    renderRecipeGrid();
+  }
+
+  function renderRecipeFilters() {
+    const box = rEl('recipeFilters');
+    box.replaceChildren();
+    for (const cat of ['All', ...RECIPE_CATEGORIES]) {
+      const chip = el('button', 'recipe-chip', cat);
+      chip.type = 'button';
+      chip.dataset.category = cat;
+      chip.setAttribute('aria-pressed', String(recipeState.filters.category === cat));
+      chip.classList.toggle('is-active', recipeState.filters.category === cat);
+      chip.addEventListener('click', () => {
+        recipeState.filters.category = cat;
+        renderRecipeFilters();
+        loadRecipes();
+      });
+      box.append(chip);
+    }
+  }
+
+  function renderRecipeGrid() {
+    const grid = rEl('recipeGrid');
+    const list = recipeState.recipes;
+    const f = recipeState.filters;
+    const filtered = f.q || f.category !== 'All';
+    grid.replaceChildren();
+    rEl('recipeCount').textContent = `${list.length} ${list.length === 1 ? 'recipe' : 'recipes'}`;
+    if (!list.length) {
+      grid.append(el('p', 'recipes-empty', filtered
+        ? 'No recipes match those filters yet.'
+        : 'No recipes yet. Add the first one you love.'));
+      return;
+    }
+    for (const recipe of list) grid.append(buildRecipeCard(recipe));
+  }
+
+  function buildRecipeCard(recipe) {
+    const card = el('article', 'recipe-card');
+    card.dataset.id = String(recipe.id);
+
+    const media = el('button', 'recipe-card-media');
+    media.type = 'button';
+    media.setAttribute('aria-label', `Open ${recipe.title}`);
+    if (recipe.hasPhoto) {
+      const img = document.createElement('img');
+      img.src = recipeImageUrl(recipe);
+      img.alt = '';
+      img.loading = 'lazy';
+      media.append(img);
+    } else {
+      media.append(el('span', 'recipe-card-blank', 'No photograph yet'));
+    }
+    media.addEventListener('click', () => openRecipe(recipe.id));
+
+    const body = el('div', 'recipe-card-body');
+    const top = el('div', 'recipe-card-top');
+    top.append(el('p', 'recipe-card-cat', recipe.cuisine ? `${recipe.category} · ${recipe.cuisine}` : recipe.category));
+    const fav = favoriteButton(recipe, () => toggleRecipeFavorite(recipe.id));
+    top.append(fav);
+
+    const title = el('button', 'recipe-card-title', recipe.title);
+    title.type = 'button';
+    title.addEventListener('click', () => openRecipe(recipe.id));
+
+    body.append(top, title);
+    if (recipe.description) body.append(el('p', 'recipe-card-desc', recipe.description));
+    body.append(el('p', 'recipe-card-meta', recipeMetaText(recipe)));
+    card.append(media, body);
+    return card;
+  }
+
+  function favoriteButton(recipe, onClick) {
+    const btn = el('button', `recipe-fav${recipe.favorite ? ' is-on' : ''}`, recipe.favorite ? '♥' : '♡');
+    btn.type = 'button';
+    btn.setAttribute('aria-pressed', String(recipe.favorite));
+    btn.setAttribute('aria-label', `${recipe.favorite ? 'Remove from' : 'Add to'} favourites: ${recipe.title}`);
+    btn.title = recipe.favorite ? 'A personal favourite' : 'Mark as a favourite';
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  async function toggleRecipeFavorite(id) {
+    const known = recipeState.recipes.find((r) => r.id === id)
+      || (recipeState.current && recipeState.current.id === id ? recipeState.current : null);
+    if (!known) return;
+    try {
+      const updated = await api(`/api/recipes/${id}/favorite`, {
+        method: 'PUT',
+        body: JSON.stringify({ favorite: !known.favorite }),
+      });
+      const row = recipeState.recipes.find((r) => r.id === id);
+      if (row) row.favorite = updated.favorite;
+      if (recipeState.mode === 'list') renderRecipeGrid();
+      if (recipeState.current && recipeState.current.id === id) {
+        recipeState.current.favorite = updated.favorite;
+        renderRecipeDetail({ animate: false });
+      }
+    } catch (err) {
+      setStatus(err.message, 'error');
+    }
+  }
+
+  async function openRecipe(id) {
+    if (!canLeaveView()) return;
+    let recipe;
+    try {
+      recipe = await api(`/api/recipes/${id}`);
+    } catch (err) {
+      setStatus(err.message, 'error');
+      return;
+    }
+    recipeState.editDirty = false;
+    recipeState.current = recipe;
+    recipeState.target = recipe.servings;
+    renderRecipeDetail({ animate: true });
+    showRecipePane('detail');
+  }
+
+  function showRecipeList() {
+    if (!canLeaveView()) return;
+    recipeState.editDirty = false;
+    showRecipePane('list');
+    loadRecipes();
+  }
+
+  function renderRecipeDetail({ animate = true } = {}) {
+    const r = recipeState.current;
+    const box = rEl('recipeDetailView');
+    box.replaceChildren();
+
+    const back = el('button', 'btn btn-ghost btn-small recipe-back', '← Back to the recipe book');
+    back.type = 'button';
+    back.addEventListener('click', showRecipeList);
+
+    const sheet = el('article', 'recipe-sheet');
+    const head = el('header', 'recipe-sheet-head');
+    const figure = el('div', 'recipe-sheet-photo');
+    if (r.hasPhoto) {
+      const img = document.createElement('img');
+      img.src = recipeImageUrl(r);
+      img.alt = `Photograph of ${r.title}`;
+      figure.append(img);
+    } else {
+      figure.append(el('span', 'recipe-card-blank', 'No photograph yet'));
+    }
+
+    const info = el('div', 'recipe-sheet-info');
+    info.append(el('p', 'recipe-sheet-cat', r.cuisine ? `${r.category} · ${r.cuisine}` : r.category));
+    info.append(el('h3', 'recipe-sheet-title', r.title));
+    if (r.description) info.append(el('p', 'recipe-sheet-desc', r.description));
+    info.append(el('p', 'recipe-sheet-meta', recipeMetaText(r)));
+    if (r.source) {
+      const src = el('p', 'recipe-sheet-source', 'From ');
+      if (/^https?:\/\//i.test(r.source)) {
+        const a = document.createElement('a');
+        a.href = r.source;
+        a.textContent = r.source;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        src.append(a);
+      } else {
+        src.append(document.createTextNode(r.source));
+      }
+      info.append(src);
+    }
+
+    const actions = el('div', 'recipe-sheet-actions');
+    const cook = el('button', 'btn btn-red', "Let's Make This");
+    cook.type = 'button';
+    cook.addEventListener('click', openCookMode);
+    const fav = el('button', `btn btn-ghost${r.favorite ? ' is-on' : ''}`, r.favorite ? '♥ A favourite' : '♡ Mark as favourite');
+    fav.type = 'button';
+    fav.setAttribute('aria-pressed', String(r.favorite));
+    fav.addEventListener('click', () => toggleRecipeFavorite(r.id));
+    const edit = el('button', 'btn btn-ghost', 'Edit recipe');
+    edit.type = 'button';
+    edit.addEventListener('click', () => openRecipeEditor(r));
+    const del = el('button', 'btn btn-ghost rf-danger', 'Delete recipe');
+    del.type = 'button';
+    del.addEventListener('click', () => deleteRecipe(r));
+    actions.append(cook, fav, edit, del);
+    info.append(actions);
+
+    head.append(figure, info);
+    sheet.append(head);
+
+    const body = el('div', 'recipe-sheet-body');
+    body.append(buildIngredientsPanel(), buildStepsPanel(r));
+    sheet.append(body, buildAdjustmentsPanel(r), buildCookHistoryPanel(r));
+    if (r.notes) {
+      const notes = el('section', 'recipe-panel recipe-notes');
+      notes.append(el('h4', 'recipe-panel-title', 'Personal notes and substitutions'));
+      notes.append(el('p', 'recipe-notes-text', r.notes));
+      sheet.append(notes);
+    }
+
+    box.append(back, sheet);
+    if (animate) {
+      box.classList.add('is-opening');
+      box.addEventListener('animationend', () => box.classList.remove('is-opening'), { once: true });
+    }
+  }
+
+  function buildIngredientsPanel() {
+    const r = recipeState.current;
+    const panel = el('section', 'recipe-panel recipe-ingredients');
+    panel.append(el('h4', 'recipe-panel-title', 'Ingredients'));
+
+    const serve = el('div', 'serve-switch');
+    serve.append(el('span', 'serve-label', 'Serves'));
+    const fewer = el('button', 'serve-step', '−');
+    fewer.type = 'button';
+    fewer.setAttribute('aria-label', 'Serve fewer');
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '0.25';
+    input.max = '1000';
+    input.step = 'any';
+    input.inputMode = 'decimal';
+    input.className = 'serve-input';
+    input.setAttribute('aria-label', 'Number of servings');
+    input.value = String(recipeState.target);
+    const more = el('button', 'serve-step', '+');
+    more.type = 'button';
+    more.setAttribute('aria-label', 'Serve more');
+    const reset = el('button', 'serve-reset', `Original (${formatAmount(r.servings)})`);
+    reset.type = 'button';
+
+    const setTarget = (value) => {
+      if (!Number.isFinite(value) || value <= 0 || value > 1000) return;
+      recipeState.target = value;
+      input.value = String(Number(value.toFixed(2)));
+      renderIngredientList();
+    };
+    fewer.addEventListener('click', () => setTarget(Math.max(0.25, recipeState.target - 1)));
+    more.addEventListener('click', () => setTarget(recipeState.target + 1));
+    reset.addEventListener('click', () => setTarget(r.servings));
+    input.addEventListener('change', () => setTarget(Number(input.value)));
+    serve.append(fewer, input, more, reset);
+    panel.append(serve);
+
+    recipeState.ingList = el('ul', 'ing-list');
+    panel.append(recipeState.ingList);
+    renderIngredientList();
+    panel.append(el('p', 'recipe-panel-note', 'Amounts without a number, such as "a pinch", stay as written.'));
+    return panel;
+  }
+
+  function renderIngredientList() {
+    const list = recipeState.ingList;
+    if (!list) return;
+    list.replaceChildren();
+    if (!recipeState.current.ingredients.length) {
+      list.append(el('li', 'recipe-panel-note', 'No ingredients listed yet.'));
+      return;
+    }
+    for (const ing of recipeState.current.ingredients) {
+      list.append(el('li', 'ing-item', ingredientText(ing)));
+    }
+  }
+
+  function buildStepsPanel(r) {
+    const panel = el('section', 'recipe-panel recipe-steps');
+    panel.append(el('h4', 'recipe-panel-title', 'Instructions'));
+    if (!r.steps.length) {
+      panel.append(el('p', 'recipe-panel-note', 'No steps written yet.'));
+      return panel;
+    }
+    const ol = el('ol', 'steps-list');
+    for (const step of r.steps) ol.append(el('li', 'step-item', step.body));
+    panel.append(ol);
+    return panel;
+  }
+
+  function buildAdjustmentsPanel(r) {
+    const panel = el('section', 'recipe-panel adjust-panel');
+    const heading = el('h4', 'recipe-panel-title');
+    heading.append(document.createTextNode('Little Adjustments '));
+    heading.append(el('span', 'handwritten', 'my own hand'));
+    panel.append(heading);
+    panel.append(el('p', 'recipe-panel-note', 'Your changes, substitutions and tips. The instructions above stay as they were written.'));
+    const text = document.createElement('textarea');
+    text.rows = 4;
+    text.maxLength = 4000;
+    text.value = r.adjustments;
+    text.setAttribute('aria-label', 'Little Adjustments');
+    panel.append(text);
+    const save = el('button', 'btn btn-ghost btn-small', 'Save adjustments');
+    save.type = 'button';
+    save.addEventListener('click', async () => {
+      try {
+        const updated = await api(`/api/recipes/${r.id}/adjustments`, {
+          method: 'PUT',
+          body: JSON.stringify({ adjustments: text.value }),
+        });
+        recipeState.current = updated;
+        setStatus('Adjustments saved');
+      } catch (err) {
+        setStatus(err.message, 'error');
+      }
+    });
+    panel.append(save);
+    return panel;
+  }
+
+  function buildCookHistoryPanel(r) {
+    const panel = el('section', 'recipe-panel cook-history');
+    panel.append(el('h4', 'recipe-panel-title', 'Made with Love'));
+    panel.append(el('p', 'recipe-panel-note', 'A simple record of when you cooked it, how it turned out and what to change next time.'));
+
+    const list = el('ul', 'cook-list');
+    if (!r.cooks.length) list.append(el('li', 'recipe-panel-note', 'Not cooked yet. Add the first time below.'));
+    for (const cook of r.cooks) {
+      const item = el('li', 'cook-item');
+      const top = el('div', 'cook-item-top');
+      top.append(el('span', 'cook-date', formatCookDate(cook.cookedOn)));
+      top.append(el('span', 'cook-rating', cook.rating ? `${'★'.repeat(cook.rating)}${'☆'.repeat(5 - cook.rating)}` : 'No rating'));
+      const rating = top.querySelector('.cook-rating');
+      if (cook.rating) rating.setAttribute('aria-label', `${cook.rating} out of 5`);
+      item.append(top);
+      if (cook.nextTime) item.append(el('p', 'cook-next', `Next time: ${cook.nextTime}`));
+      const remove = el('button', 'btn btn-ghost btn-small', 'Remove');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', `Remove the record from ${formatCookDate(cook.cookedOn)}`);
+      remove.addEventListener('click', () => deleteCookRecord(r, cook));
+      item.append(remove);
+      list.append(item);
+    }
+    panel.append(list);
+
+    const form = el('form', 'cook-form');
+    const dateLabel = el('label', 'rf-field', 'Day cooked');
+    const date = document.createElement('input');
+    date.type = 'date';
+    const now = new Date();
+    date.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    dateLabel.append(date);
+    const ratingLabel = el('label', 'rf-field', 'How it turned out');
+    const rating = document.createElement('select');
+    rating.append(new Option('No rating', ''));
+    for (let i = 5; i >= 1; i -= 1) rating.append(new Option(`${i} of 5`, String(i)));
+    ratingLabel.append(rating);
+    const nextLabel = el('label', 'rf-field rf-wide', 'What I would change next time');
+    const next = document.createElement('textarea');
+    next.rows = 2;
+    next.maxLength = 1000;
+    nextLabel.append(next);
+    const add = el('button', 'btn btn-red btn-small', 'Add to history');
+    add.type = 'submit';
+    form.append(dateLabel, ratingLabel, nextLabel, add);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const updated = await api(`/api/recipes/${r.id}/cooks`, {
+          method: 'POST',
+          body: JSON.stringify({ cookedOn: date.value, rating: rating.value ? Number(rating.value) : null, nextTime: next.value }),
+        });
+        recipeState.current = updated;
+        renderRecipeDetail({ animate: false });
+        setStatus('Added to your cooking history');
+      } catch (err) {
+        setStatus(err.message, 'error');
+      }
+    });
+    panel.append(form);
+    return panel;
+  }
+
+  async function deleteCookRecord(r, cook) {
+    if (!confirm(`Remove the cooking record from ${formatCookDate(cook.cookedOn)}?`)) return;
+    try {
+      const updated = await api(`/api/recipes/${r.id}/cooks/${cook.id}`, { method: 'DELETE' });
+      if (updated === null) {
+        recipeState.current.cooks = recipeState.current.cooks.filter((c) => c.id !== cook.id);
+      } else {
+        recipeState.current = updated;
+      }
+      renderRecipeDetail({ animate: false });
+    } catch (err) {
+      setStatus(err.message, 'error');
+    }
+  }
+
+  async function deleteRecipe(recipe) {
+    if (!confirm(`Delete "${recipe.title}"? Its ingredients, steps, adjustments and cooking history will go too.`)) return;
+    try {
+      await api(`/api/recipes/${recipe.id}`, { method: 'DELETE' });
+      recipeState.editDirty = false;
+      recipeState.current = null;
+      setStatus('Recipe deleted');
+      showRecipePane('list');
+      loadRecipes();
+    } catch (err) {
+      setStatus(err.message, 'error');
+    }
+  }
+
+  // ----- Cooking mode: a quiet view of one recipe. Ticking steps is not saved and never changes the recipe.
+  function openCookMode() {
+    const r = recipeState.current;
+    const overlay = rEl('cookMode');
+    recipeState.cookChecked = new Set();
+    recipeState.cookReturnFocus = document.activeElement;
+    overlay.replaceChildren();
+
+    const head = el('header', 'cook-head');
+    const titles = el('div', 'cook-head-text');
+    titles.append(el('p', 'cook-kicker', "Let's make this"));
+    const title = el('h2', 'cook-title', r.title);
+    title.id = 'cookTitle';
+    titles.append(title);
+    const leave = el('button', 'btn btn-ghost', 'Leave cooking mode');
+    leave.type = 'button';
+    leave.addEventListener('click', closeCookMode);
+    head.append(titles, leave);
+
+    const body = el('div', 'cook-body');
+    const ingredients = el('aside', 'cook-ingredients');
+    ingredients.append(el('h3', 'cook-section-title', 'Ingredients'));
+    ingredients.append(el('p', 'cook-serves', `For ${formatAmount(recipeState.target)} ${recipeState.target === 1 ? 'serving' : 'servings'}`));
+    const ul = el('ul', 'cook-ing-list');
+    for (const ing of r.ingredients) ul.append(el('li', 'cook-ing', ingredientText(ing)));
+    if (!r.ingredients.length) ul.append(el('li', 'cook-ing', 'No ingredients listed yet.'));
+    ingredients.append(ul);
+
+    const steps = el('section', 'cook-steps');
+    steps.append(el('h3', 'cook-section-title', 'Instructions'));
+    const ol = el('ol', 'cook-step-list');
+    r.steps.forEach((step) => {
+      const li = el('li', 'cook-step');
+      const label = el('label', 'cook-step-label');
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.addEventListener('change', () => {
+        if (box.checked) recipeState.cookChecked.add(step.id); else recipeState.cookChecked.delete(step.id);
+        li.classList.toggle('is-done', box.checked);
+      });
+      label.append(box, el('span', 'cook-step-text', step.body));
+      li.append(label);
+      ol.append(li);
+    });
+    if (!r.steps.length) ol.append(el('li', 'cook-step', 'No steps written yet.'));
+    steps.append(ol);
+
+    body.append(ingredients, steps);
+    overlay.append(head, body);
+    overlay.hidden = false;
+    overlay.classList.add('is-open');
+    leave.focus();
+  }
+
+  function closeCookMode() {
+    const overlay = rEl('cookMode');
+    overlay.hidden = true;
+    overlay.replaceChildren();
+    overlay.classList.remove('is-open');
+    recipeState.cookChecked = new Set();
+    const back = recipeState.cookReturnFocus;
+    if (back && typeof back.focus === 'function' && document.contains(back)) back.focus();
+  }
+
+  // ----- Editor
+  function clearRecipeRows() {
+    rEl('rfIngredients').replaceChildren();
+    rEl('rfSteps').replaceChildren();
+  }
+
+  function addIngredientRow(ing = {}) {
+    const row = el('div', 'rf-row rf-ingredient');
+    const amount = document.createElement('input');
+    amount.type = 'text';
+    amount.placeholder = '1 1/2';
+    amount.maxLength = 40;
+    amount.setAttribute('aria-label', 'Amount');
+    amount.value = ing.quantityText || (ing.quantity !== null && ing.quantity !== undefined ? String(ing.quantity) : '');
+    const unit = document.createElement('input');
+    unit.type = 'text';
+    unit.placeholder = 'cups';
+    unit.maxLength = 30;
+    unit.setAttribute('aria-label', 'Unit');
+    unit.value = ing.unit || '';
+    const name = document.createElement('input');
+    name.type = 'text';
+    name.placeholder = 'plain flour';
+    name.maxLength = 200;
+    name.setAttribute('aria-label', 'Ingredient');
+    name.value = ing.name || '';
+    const remove = el('button', 'btn btn-ghost btn-small', 'Remove');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', 'Remove this ingredient');
+    remove.addEventListener('click', () => { row.remove(); markRecipeDirty(); });
+    row.append(amount, unit, name, remove);
+    rEl('rfIngredients').append(row);
+  }
+
+  function renumberSteps() {
+    [...rEl('rfSteps').children].forEach((row, i) => {
+      row.querySelector('.rf-step-no').textContent = `${i + 1}.`;
+      row.querySelector('textarea').setAttribute('aria-label', `Step ${i + 1}`);
+    });
+  }
+
+  function addStepRow(text = '') {
+    const row = el('div', 'rf-row rf-step');
+    row.append(el('span', 'rf-step-no', ''));
+    const body = document.createElement('textarea');
+    body.rows = 2;
+    body.maxLength = 2000;
+    body.value = text;
+    const remove = el('button', 'btn btn-ghost btn-small', 'Remove');
+    remove.type = 'button';
+    remove.addEventListener('click', () => { row.remove(); renumberSteps(); markRecipeDirty(); });
+    row.append(body, remove);
+    rEl('rfSteps').append(row);
+    renumberSteps();
+  }
+
+  function setPhotoPreview(src) {
+    const box = rEl('rfPhotoPreview');
+    box.replaceChildren();
+    if (src) {
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = 'Photograph of this recipe';
+      box.append(img);
+    } else {
+      box.append(el('span', 'recipe-card-blank', 'No photograph yet'));
+    }
+  }
+
+  function markRecipeDirty() {
+    if (recipeState.mode === 'edit') recipeState.editDirty = true;
+  }
+
+  function openRecipeEditor(recipe) {
+    recipeState.editId = recipe ? recipe.id : null;
+    recipeState.photo = undefined;
+    fillRecipeFields(recipe);
+    clearRecipeRows();
+    const ingredients = recipe ? recipe.ingredients : [];
+    if (ingredients.length) ingredients.forEach((ing) => addIngredientRow(ing));
+    else addIngredientRow();
+    const steps = recipe ? recipe.steps : [];
+    if (steps.length) steps.forEach((s) => addStepRow(s.body));
+    else addStepRow();
+    setPhotoPreview(recipe && recipe.hasPhoto ? recipeImageUrl(recipe) : '');
+    rEl('recipeFormHeading').textContent = recipe ? 'Edit recipe' : 'New recipe';
+    rEl('rfDelete').hidden = !recipe;
+    rEl('rfMsg').textContent = '';
+    recipeState.editDirty = false;
+    showRecipePane('edit');
+    rEl('rfTitle').focus();
+  }
+
+  function fillRecipeFields(recipe) {
+    rEl('rfTitle').value = recipe ? recipe.title : '';
+    rEl('rfDescription').value = recipe ? recipe.description : '';
+    rEl('rfCategory').value = recipe ? recipe.category : 'Other';
+    rEl('rfCuisine').value = recipe ? recipe.cuisine : '';
+    rEl('rfPrep').value = recipe && recipe.prepMinutes !== null ? recipe.prepMinutes : '';
+    rEl('rfCook').value = recipe && recipe.cookMinutes !== null ? recipe.cookMinutes : '';
+    rEl('rfServings').value = recipe ? recipe.servings : 4;
+    rEl('rfFavorite').checked = recipe ? recipe.favorite : false;
+    rEl('rfSource').value = recipe ? recipe.source : '';
+    rEl('rfNotes').value = recipe ? recipe.notes : '';
+  }
+
+  function collectRecipeForm() {
+    const ingredients = [...rEl('rfIngredients').children].map((row) => {
+      const [amount, unit, name] = row.querySelectorAll('input');
+      const parsed = parseAmount(amount.value);
+      return { quantity: parsed.quantity, quantityText: parsed.quantityText, unit: unit.value.trim(), name: name.value.trim() };
+    }).filter((i) => i.name || i.quantityText);
+    const steps = [...rEl('rfSteps').querySelectorAll('textarea')].map((t) => t.value.trim()).filter(Boolean);
+    const body = {
+      title: rEl('rfTitle').value.trim(),
+      description: rEl('rfDescription').value.trim(),
+      category: rEl('rfCategory').value,
+      cuisine: rEl('rfCuisine').value.trim(),
+      prepMinutes: rEl('rfPrep').value,
+      cookMinutes: rEl('rfCook').value,
+      servings: rEl('rfServings').value,
+      favorite: rEl('rfFavorite').checked,
+      source: rEl('rfSource').value.trim(),
+      notes: rEl('rfNotes').value.trim(),
+      ingredients,
+      steps,
+    };
+    if (recipeState.photo !== undefined) body.photo = recipeState.photo;
+    return body;
+  }
+
+  async function saveRecipe(e) {
+    e.preventDefault();
+    const msg = rEl('rfMsg');
+    const body = collectRecipeForm();
+    if (!body.title) {
+      msg.textContent = 'Give your recipe a title';
+      rEl('rfTitle').focus();
+      return;
+    }
+    const editing = recipeState.editId;
+    rEl('rfSave').disabled = true;
+    try {
+      const saved = await api(editing ? `/api/recipes/${editing}` : '/api/recipes', {
+        method: editing ? 'PUT' : 'POST',
+        body: JSON.stringify(body),
+      });
+      recipeState.editDirty = false;
+      recipeState.current = saved;
+      recipeState.target = saved.servings;
+      recipeState.editId = saved.id;
+      renderRecipeDetail({ animate: true });
+      showRecipePane('detail');
+      setStatus('Recipe saved');
+      loadRecipes();
+    } catch (err) {
+      msg.textContent = err.message;
+    } finally {
+      rEl('rfSave').disabled = false;
+    }
+  }
+
+  async function readRecipePhoto(file) {
+    const msg = rEl('rfMsg');
+    try {
+      const { dataUrl } = await readPhoto(file);
+      recipeState.photo = dataUrl;
+      setPhotoPreview(dataUrl);
+      markRecipeDirty();
+      msg.textContent = '';
+    } catch (err) {
+      msg.textContent = err.message;
+    }
+  }
+
+  function initRecipes() {
+    renderRecipeFilters();
+    const search = rEl('recipeSearch');
+    let timer = null;
+    search.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        recipeState.filters.q = search.value.trim();
+        loadRecipes();
+      }, 250);
+    });
+    const sort = rEl('recipeSort');
+    sort.addEventListener('change', () => {
+      recipeState.filters.sort = sort.value;
+      loadRecipes();
+    });
+    rEl('recipeNew').addEventListener('click', () => {
+      if (!canLeaveView()) return;
+      openRecipeEditor(null);
+    });
+    rEl('rfAddIngredient').addEventListener('click', () => { addIngredientRow(); markRecipeDirty(); });
+    rEl('rfAddStep').addEventListener('click', () => { addStepRow(); markRecipeDirty(); });
+    rEl('rfPhoto').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) readRecipePhoto(file);
+      e.target.value = '';
+    });
+    rEl('rfRemovePhoto').addEventListener('click', () => {
+      recipeState.photo = '';
+      setPhotoPreview('');
+      markRecipeDirty();
+    });
+    rEl('recipeForm').addEventListener('input', markRecipeDirty);
+    rEl('recipeForm').addEventListener('change', markRecipeDirty);
+    rEl('recipeForm').addEventListener('submit', saveRecipe);
+    rEl('rfCancel').addEventListener('click', () => {
+      if (recipeState.editDirty && !confirm('Discard your unsaved changes to this recipe?')) return;
+      recipeState.editDirty = false;
+      if (recipeState.editId) openRecipe(recipeState.editId);
+      else showRecipePane('list');
+    });
+    rEl('rfDelete').addEventListener('click', () => {
+      const r = recipeState.current;
+      if (r) deleteRecipe(r);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !rEl('cookMode').hidden) closeCookMode();
+    });
+    window.addEventListener('beforeunload', (e) => {
+      if (recipeEditorDirty()) { e.preventDefault(); e.returnValue = ''; }
+    });
   }
 
   // ---------- The Polaroid Parlour: every kept photo, with captions ----------
@@ -952,11 +2196,25 @@
       return;
     }
     for (const item of items) {
-      const li = el('li', 'kept-item');
+      const li = el('li', `kept-item kept-${item.type}`);
       const card = el('button', 'kept-card');
       card.type = 'button';
-      card.append(
+      const top = el('div', 'kept-top');
+      top.append(
         el('span', 'kept-kind', KEPT_KIND[item.type] || item.type),
+        el('span', 'kept-stamp', '♥ Kept')
+      );
+      card.append(top);
+      if (item.thumbId) {
+        const frame = el('span', 'kept-photo');
+        const img = el('img');
+        img.src = `/api/photos/${item.thumbId}/image`;
+        img.alt = '';
+        img.loading = 'lazy';
+        frame.append(img);
+        card.append(frame);
+      }
+      card.append(
         el('h3', 'kept-title', item.title),
         el('p', 'kept-meta', `${sectionLabelOf(item.section)} · ${formatShortDate(item.date)}`),
         el('p', 'kept-excerpt', item.excerpt || 'No text yet.')
@@ -969,7 +2227,7 @@
 
   // Opens a kept item in the room where it lives.
   async function openKept(item) {
-    if (state.dirty && !confirm('You have unsaved changes. Leave without saving?')) return;
+    if (!canLeaveView()) return;
     if (item.type === 'entry') {
       await openInDaybook(item.id);
     } else if (item.type === 'page') {
@@ -983,6 +2241,7 @@
     } else {
       setDirty(false);
       state.view = 'sankalpa';
+      state.highlightDay = item.id;
       applyView();
       await loadAll();
     }
@@ -1009,6 +2268,24 @@
     return parseDate(key).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   }
 
+  // Scrolls to a saved intention and briefly highlights it (used when opened from Dearly Kept).
+  function highlightIntention(day) {
+    if (!day) return;
+    const target = intentionList.querySelector(`.intention-item[data-day="${day}"]`);
+    if (!target) {
+      setStatus('That intention is no longer saved', 'error');
+      return;
+    }
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    requestAnimationFrame(() => {
+      target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+      target.classList.remove('is-highlighted');
+      void target.offsetWidth; // restart the highlight if it is already showing
+      target.classList.add('is-highlighted');
+      setTimeout(() => target.classList.remove('is-highlighted'), 2600);
+    });
+  }
+
   async function loadIntentions() {
     const today = todayKey();
     intentionDate.textContent = formatDayKey(today);
@@ -1027,11 +2304,13 @@
     intentionList.replaceChildren();
     if (!rows.length) {
       intentionList.append(el('li', 'note', 'Your intentions will gather here, one for each day.'));
+      state.highlightDay = null;
       return;
     }
     for (const row of rows) {
       const isToday = row.day === today;
       const item = el('li', isToday ? 'intention-item is-today' : 'intention-item');
+      item.dataset.day = row.day;
       const head = el('div', 'intention-head');
       const actions = el('div', 'intention-actions');
       const editBtn = el('button', 'btn btn-small btn-lime', 'Edit');
@@ -1050,6 +2329,8 @@
       item.append(head, text);
       intentionList.append(item);
     }
+    highlightIntention(state.highlightDay);
+    state.highlightDay = null;
   }
 
   // Writes the intention for one day. An empty text clears that day.
@@ -1119,6 +2400,8 @@
     else if (state.view === 'sankalpa') loadIntentions();
     else if (state.view === 'polaroids') loadParlour();
     else if (state.view === 'dearly') loadKept();
+    else if (state.view === 'nudges') loadNudges();
+    else if (state.view === 'recipes') renderRecipesStage();
     else if (state.view === 'jar') renderOnThisDay();
     // The Memory Jar's card is drawn when its button is pressed.
   }
@@ -1443,10 +2726,30 @@
   );
   els.moodRow.addEventListener('click', renderMoodChoice);
 
-  els.favBtn.addEventListener('click', () => {
-    state.favorite = !state.favorite;
-    renderFavorite();
-    setDirty(true);
+  // Saved items: the favourite is written straight away and the editor's unsaved text is left alone.
+  // New items: the change waits for Save, like any other edit.
+  els.favBtn.addEventListener('click', async () => {
+    const next = !state.favorite;
+    if (!state.currentId) {
+      state.favorite = next;
+      renderFavorite();
+      setDirty(true);
+      return;
+    }
+    els.favBtn.disabled = true;
+    try {
+      await api(`${baseUrl()}/${state.currentId}/favorite`, {
+        method: 'PUT',
+        body: JSON.stringify({ favorite: next }),
+      });
+      state.favorite = next;
+      renderFavorite();
+      setStatus(next ? 'Added to Dearly Kept' : 'Removed from Dearly Kept', 'ok');
+    } catch (err) {
+      setStatus(err.message, 'error');
+    } finally {
+      els.favBtn.disabled = false;
+    }
   });
 
   els.stickerPick.addEventListener('click', (e) => {
@@ -1495,7 +2798,7 @@
   });
 
   window.addEventListener('beforeunload', (e) => {
-    if (state.dirty) {
+    if (state.dirty || hasUnfinishedNotes() || recipeEditorDirty()) {
       e.preventDefault();
       e.returnValue = '';
     }
@@ -1508,6 +2811,12 @@
   fillEditor(null);
   loadList();
   loadAll();
+  loadNudges(); // overdue nudges appear straight away when the diary is reopened
+  initRecipes();
+  // Due nudges are checked while the app is open, and refreshed when it comes back into view.
+  window.setInterval(checkDueNudges, 30 * 1000);
+  window.setInterval(loadNudges, 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadNudges(); });
 
   // ---------- Butterfly visitor ----------
   // Settles in after a while of writing, rests, then flies off.

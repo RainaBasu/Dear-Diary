@@ -1,0 +1,18 @@
+{
+  "frozen_at": "2026-12-04T02:36:02.961Z",
+  "statement": "Frozen before any Step 2.5 verifier code was written. Not to be edited. Not to be run except for the final evaluation (--confirm-challenge).",
+  "author": "Claude Code (AI); not independent of the system designer",
+  "files": {
+    "memory-search/rag/eval/datasets/challenge-questions.json": "1c28ba6980910b5764ea25accfc28004a899e3d2809026ccaffc0da8293b6cf1",
+    "memory-search/rag/fixtures/adversarial-challenge.json": "e4dfa56794230e2113245dd459249629ecd51816c85ce4bb9cb6d4ec31b80f41"
+  },
+  "questions": 24,
+  "categories": {
+    "answerable": 8,
+    "relevance": 2,
+    "conflation": 3,
+    "unanswerable": 2,
+    "false_premise": 4,
+    "paraphrased_injection": 5
+  }
+}

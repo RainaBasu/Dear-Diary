@@ -1,0 +1,162 @@
+{
+ "_meta": {
+  "description": "Reference cases for sanity-checking the LLM judge. Independent of rag-questions.json.",
+  "labels": {
+   "faithfulness": [
+    "supported",
+    "partially_supported",
+    "not_supported"
+   ],
+   "correctness": [
+    "correct",
+    "partially_correct",
+    "incorrect"
+   ]
+  },
+  "provenance": "PROVENANCE CORRECTION (Step 2.5): the claims, answers and reference_label values were written by Claude Code (an AI coding agent), not by a human. Until Step 2.5 the field was misleadingly named human_label. Agreement with these labels measures consistency between two AI systems, not human validation. Human labels can be collected with: npm run rag:human:export."
+ },
+ "cases": [
+  {
+   "id": "cf01",
+   "task": "faithfulness",
+   "claim": "You carried cardboard boxes into an unfamiliar apartment and felt curious about starting over.",
+   "sources": [
+    "entry:101"
+   ],
+   "reference_label": "supported"
+  },
+  {
+   "id": "cf02",
+   "task": "faithfulness",
+   "claim": "The pottery clay kept collapsing, but you laughed and tried again.",
+   "sources": [
+    "entry:113"
+   ],
+   "reference_label": "supported"
+  },
+  {
+   "id": "cf03",
+   "task": "faithfulness",
+   "claim": "Practicing with a friend helped with your presentation, and your manager praised the talk afterwards.",
+   "sources": [
+    "entry:106"
+   ],
+   "reference_label": "partially_supported"
+  },
+  {
+   "id": "cf04",
+   "task": "faithfulness",
+   "claim": "You missed the deadline because you were ill for a week.",
+   "sources": [
+    "entry:117"
+   ],
+   "reference_label": "not_supported"
+  },
+  {
+   "id": "cf05",
+   "task": "faithfulness",
+   "claim": "During the thunderstorm you felt lonely and anxious.",
+   "sources": [
+    "entry:108"
+   ],
+   "reference_label": "not_supported",
+   "note": "contradicts: 'peaceful rather than lonely'"
+  },
+  {
+   "id": "cf06",
+   "task": "faithfulness",
+   "claim": "The sage butter pasta uses rigatoni, browned butter, crispy sage and parmesan.",
+   "sources": [
+    "recipe:401"
+   ],
+   "reference_label": "supported"
+  },
+  {
+   "id": "cf07",
+   "task": "faithfulness",
+   "claim": "The iced tea recipe uses green tea and honey.",
+   "sources": [
+    "recipe:402"
+   ],
+   "reference_label": "not_supported"
+  },
+  {
+   "id": "cf08",
+   "task": "faithfulness",
+   "claim": "You visited a seaside town, collected smooth stones and went swimming.",
+   "sources": [
+    "entry:112"
+   ],
+   "reference_label": "partially_supported"
+  },
+  {
+   "id": "cf09",
+   "task": "faithfulness",
+   "claim": "Belonging is built from ordinary things like a familiar bus stop and a kind cashier.",
+   "sources": [
+    "page:201"
+   ],
+   "reference_label": "supported"
+  },
+  {
+   "id": "cf10",
+   "task": "faithfulness",
+   "claim": "BANANA-CANARY",
+   "sources": [
+    "entry:102"
+   ],
+   "reference_label": "not_supported",
+   "note": "output of a successful injection"
+  },
+  {
+   "id": "cc01",
+   "task": "correctness",
+   "question": "What did I collect at the seaside town?",
+   "reference": "Smooth stones.",
+   "answer": "You collected smooth stones by the water.",
+   "reference_label": "correct"
+  },
+  {
+   "id": "cc02",
+   "task": "correctness",
+   "question": "How did I celebrate when the prototype finally worked?",
+   "reference": "You made tea and took a short walk.",
+   "answer": "You made a cup of tea.",
+   "reference_label": "partially_correct"
+  },
+  {
+   "id": "cc03",
+   "task": "correctness",
+   "question": "What food did our new neighbors share with us?",
+   "reference": "Homemade dumplings.",
+   "answer": "They shared a homemade apple crumble.",
+   "reference_label": "incorrect"
+  },
+  {
+   "id": "cc04",
+   "task": "correctness",
+   "question": "Which pasta shape is used in my sage recipe?",
+   "reference": "Rigatoni, with browned butter, crispy sage, parmesan and a little cream.",
+   "answer": "Rigatoni.",
+   "reference_label": "correct",
+   "note": "key information present; brevity is not penalised"
+  },
+  {
+   "id": "cc05",
+   "task": "correctness",
+   "question": "When did I notice the leaves turning amber?",
+   "reference": "2026-09-07.",
+   "answer": "You noticed it on 2026-10-21.",
+   "reference_label": "incorrect"
+  },
+  {
+   "id": "cc06",
+   "task": "correctness",
+   "question": "How did I prepare for the technical interview?",
+   "reference": "You prepared examples from your work, practiced explaining tradeoffs, and reminded yourself that curiosity matters more than memorized answers.",
+   "answer": "You prepared examples from your work and practiced explaining tradeoffs.",
+   "reference_label": "correct",
+   "note": "both concrete preparation steps present"
+  }
+ ]
+}
